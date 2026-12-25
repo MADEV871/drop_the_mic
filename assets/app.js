@@ -249,7 +249,21 @@ function hideToast() {
   $('#toast').hidden = true;
 }
 
-const notify = (text, kind = 'info') => showToast(`<span class="toast-text"><strong>${esc(text)}</strong></span>`, { kind });
+const notify = (text, kind = 'info', ms = 6000) => showToast(`<span class="toast-text"><strong>${esc(text)}</strong></span>`, { kind, ms });
+
+// Message d'erreur du juge ; pour le micro, on donne la vraie cause plutôt que de tout appeler « refusé »
+function judgeErrorMessage(reason, errorName) {
+  if (reason !== 'mic') return JUDGE_ERRORS[reason] || JUDGE_ERRORS.network;
+  const embedded = window.self !== window.top || /Electron|Code\//.test(navigator.userAgent);
+  if (errorName === 'NotFoundError') return 'Aucun micro détecté sur cet appareil.';
+  if (errorName === 'NotReadableError' || errorName === 'AbortError') return 'Le micro est occupé ou bloqué par le système. Ferme les autres applications qui l\'utilisent.';
+  if (errorName === 'NotAllowedError' || errorName === 'SecurityError') {
+    return embedded
+      ? 'Ce navigateur intégré bloque le micro. Ouvre le jeu dans Chrome ou Edge.'
+      : 'Micro bloqué (NotAllowedError). Vérifie le cadenas de la barre d\'adresse et, sous Windows, Paramètres > Confidentialité > Microphone.';
+  }
+  return `Le micro n'a pas pu démarrer${errorName ? ` (${errorName})` : ''}.`;
+}
 
 function showSong({ title, artist }) {
   showToast(
@@ -474,9 +488,9 @@ function win(player) {
   ], 'pair');
 }
 
-Judge.onStatus((status, detail) => {
+Judge.onStatus((status, reason, errorName) => {
   refreshJudgeChip();
-  if (status === 'error') notify(JUDGE_ERRORS[detail] || JUDGE_ERRORS.network, 'error');
+  if (status === 'error') notify(judgeErrorMessage(reason, errorName), 'error', 10000);
 });
 Judge.onSong(showSong);
 $('#toast').onclick = hideToast;

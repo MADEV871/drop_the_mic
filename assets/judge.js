@@ -80,10 +80,10 @@ const Judge = (() => {
   const mode = () => (serviceUrl ? 'service' : config().key ? 'key' : 'none');
   const enabled = () => supported() && mode() !== 'none' && config().on;
 
-  function setStatus(next, detail) {
-    if (status === next && !detail) return;
+  function setStatus(next, reason, errorName) {
+    if (status === next && !reason) return;
     status = next;
-    listeners.status(next, detail);
+    listeners.status(next, reason, errorName);
   }
 
   async function socketUrl() {
@@ -117,10 +117,10 @@ const Judge = (() => {
     [current.node, current.source, current.mute].forEach(node => { try { if (node) node.disconnect(); } catch (error) { /* déjà déconnecté */ } });
   }
 
-  function fail(id, reason) {
+  function fail(id, reason, errorName) {
     if (id !== counter) return;
     teardown();
-    setStatus('error', reason);
+    setStatus('error', reason, errorName);
   }
 
   function handleMessage(id, message) {
@@ -161,7 +161,10 @@ const Judge = (() => {
       // Le contexte audio doit être créé pendant le geste de l'utilisateur (obligatoire sur iPhone)
       audioContext = audioContext || new (window.AudioContext || window.webkitAudioContext)();
       audioContext.resume();
-      const microphone = navigator.mediaDevices.getUserMedia({ audio: { channelCount: 1, echoCancellation: true, noiseSuppression: true, autoGainControl: true } });
+      // Contraintes de traitement du son ; si l'appareil ne les accepte pas, on réessaie avec un micro simple
+      const microphone = navigator.mediaDevices
+        .getUserMedia({ audio: { channelCount: 1, echoCancellation: true, noiseSuppression: true, autoGainControl: true } })
+        .catch(error => (error && error.name === 'OverconstrainedError' ? navigator.mediaDevices.getUserMedia({ audio: true }) : Promise.reject(error)));
       microphone.then(stream => { if (id !== counter) stream.getTracks().forEach(track => track.stop()); }, () => {});
 
       let url;
@@ -186,7 +189,7 @@ const Judge = (() => {
       try {
         stream = await microphone;
       } catch (error) {
-        return fail(id, 'mic');
+        return fail(id, 'mic', error && error.name);
       }
       if (id !== counter) { stream.getTracks().forEach(track => track.stop()); return; }
       current.stream = stream;
