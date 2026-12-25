@@ -176,7 +176,7 @@ function setup() {
         ${setupPlayers.length < PAWNS.length ? `<button id="add" class="tile-add" aria-label="Ajouter un joueur">${icon('plus')}</button>` : ''}
       </div>
       <div class="pills">
-        ${Judge.supported() ? `<button id="judge-settings" class="used-pill" aria-label="Réglages du juge Gemini"><span class="dot ${Judge.enabled() ? 'on' : ''}"></span><span>Juge Gemini${Judge.mode() !== 'none' ? (Judge.config().on ? ' · activé' : ' · désactivé') : ''}</span></button>` : ''}
+        ${Judge.supported() ? `<button id="judge-settings" class="used-pill" aria-label="Réglages du juge IA"><span class="dot ${Judge.enabled() ? 'on' : ''}"></span><span>Juge IA${Judge.mode() !== 'none' ? (Judge.config().on ? ' · activé' : ' · désactivé') : ''}</span></button>` : ''}
         ${usedCount() ? `<button id="words-reset" class="used-pill" aria-label="Réinitialiser les mots déjà joués">${icon('restart')}<span>${usedCount()} ${usedCount() > 1 ? 'mots joués' : 'mot joué'}</span></button>` : ''}
       </div>
     </main>
@@ -217,7 +217,7 @@ function askWordReset() {
   ], 'pair');
 }
 
-// --- Juge Gemini : popup de la chanson reconnue et réglages ---
+// --- Juge IA (Gemini) : popup de la chanson reconnue et réglages ---
 const esc = text => String(text).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const JUDGE_ERRORS = {
   mic: 'Micro refusé. Autorise-le dans les réglages du navigateur.',
@@ -228,11 +228,11 @@ const JUDGE_ERRORS = {
   network: 'Gemini est injoignable. Touche le micro pour réessayer.'
 };
 const JUDGE_STATUS_LABELS = {
-  off: 'Juge Gemini en pause',
-  connecting: 'Juge Gemini : connexion',
-  listening: 'Juge Gemini à l\'écoute',
-  hearing: 'Juge Gemini entend du chant',
-  error: 'Juge Gemini indisponible'
+  off: 'Juge IA en pause',
+  connecting: 'Juge IA : connexion',
+  listening: 'Juge IA à l\'écoute',
+  hearing: 'Juge IA entend du chant',
+  error: 'Juge IA indisponible'
 };
 let toastTimer;
 
@@ -294,11 +294,11 @@ function judgeSettings() {
   const config = Judge.config();
   if (Judge.mode() === 'service') {
     // Le service garde la clé : rien à saisir, on peut seulement activer ou désactiver le juge
-    dialog('Juge Gemini', `<p class="sheet-note">Pendant chaque carte, Gemini écoute le chant et affiche la chanson qu'il reconnaît, sans jamais parler. Le son est envoyé à Google pendant la carte. Aucune clé à saisir.</p>`,
+    dialog('Juge IA', `<p class="sheet-note">Pendant chaque carte, Gemini écoute le chant et affiche la chanson qu'il reconnaît, sans jamais parler. Le son est envoyé à Google pendant la carte. Aucune clé à saisir.</p>`,
       [{ label: config.on ? 'Désactiver le juge' : 'Activer le juge', kind: config.on ? 'secondary' : 'primary', action: () => { Judge.save({ on: !config.on }); setup(); } }]);
     return;
   }
-  dialog('Juge Gemini', `<p class="sheet-note">Pendant chaque carte, Gemini écoute le chant et affiche la chanson qu'il reconnaît, sans jamais parler. Le son est envoyé à Google pendant la carte ; la clé reste sur cet appareil. <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">Obtenir une clé</a></p>
+  dialog('Juge IA', `<p class="sheet-note">Pendant chaque carte, Gemini écoute le chant et affiche la chanson qu'il reconnaît, sans jamais parler. Le son est envoyé à Google pendant la carte ; la clé reste sur cet appareil. <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">Obtenir une clé</a></p>
     <input id="judge-key" class="field" type="password" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" aria-label="Clé API Gemini" placeholder="${config.key ? 'Clé enregistrée (vide pour la garder)' : 'Clé API Gemini'}">`,
   [{ label: config.key ? 'Enregistrer' : 'Activer le juge', kind: 'primary', action: saveJudgeKey }],
   'stack',
@@ -321,7 +321,7 @@ async function saveJudgeKey() {
     return;
   }
   Judge.save({ key, on: true });
-  notify('Juge Gemini activé.', 'ok');
+  notify('Juge IA activé.', 'ok');
   setup();
 }
 

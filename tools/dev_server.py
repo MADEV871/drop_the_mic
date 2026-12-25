@@ -103,7 +103,7 @@ def main() -> None:
     port = int(sys.argv[1]) if len(sys.argv) > 1 else 8765
     server = ThreadingHTTPServer(('127.0.0.1', port), Handler)
     print(f'Drop the mic : http://localhost:{port}')
-    print('Juge Gemini  :', 'clé trouvée, aucune saisie nécessaire' if read_api_key() else 'aucune clé dans .env (le juge demandera une clé)')
+    print('Juge IA       :', 'clé trouvée, aucune saisie nécessaire' if read_api_key() else 'aucune clé dans .env (le juge demandera une clé)')
     try:
         server.serve_forever()
     except KeyboardInterrupt:
