@@ -23,14 +23,14 @@ Le pointage est sauvegardé localement dans le navigateur ; l'annulation est dis
 
 ## Niveaux
 
-Un mot est d'autant plus facile qu'il se retrouve dans beaucoup de paroles de chansons, à toutes les époques.
+Un mot est d'autant plus facile qu'il se retrouve dans beaucoup de paroles de chansons, à toutes les époques. Le jeu compte 600 mots : 300 en français et 300 en anglais, soit **100 mots par niveau et par langue**.
 
-| Niveau | Mots | Valeur d'une carte |
+| Niveau | Mots (100 par langue) | Valeur d'une carte |
 | --- | --- | --- |
 | Tempo lent | le tiers des mots les plus fréquents dans les paroles | +1 |
 | Rythme soutenu | le tiers du milieu | +1 |
 | Virtuose | le tiers des mots les plus rares | +2 |
-| Medley surprise | les trois niveaux mélangés au hasard | +1 ou +2 selon le mot |
+| Medley surprise | les trois niveaux mélangés au hasard (300 mots par langue) | +1 ou +2 selon le mot |
 
 Le classement est calculé séparément pour le français (environ 18 000 chansons) et pour l'anglais (environ 76 000 chansons) : pour chaque décennie depuis 1960, on mesure la part de chansons qui contiennent le mot, puis on fait la moyenne des décennies. Les formes exactes sont comptées (« aimer » ne compte pas « aime »).
 
@@ -47,7 +47,7 @@ Le classement est calculé séparément pour le français (environ 18 000 chanso
 
 ### Modifier les mots
 
-1. Modifier `data/words.json`.
+1. Modifier `data/words.json`. Les niveaux sont des tiers du classement : garder un nombre de mots multiple de 3 par langue (300 actuellement) pour que les trois niveaux aient la même taille. Ajouter des mots peut déplacer des mots existants d'un niveau à l'autre.
 2. `pip install -r tools/requirements.txt`
 3. `python tools/build_words.py` (le corpus de paroles, environ 120 Mo, est téléchargé une seule fois dans le dossier temporaire du système).
 

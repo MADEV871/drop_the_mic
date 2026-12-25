@@ -133,7 +133,8 @@ def split_levels(ranked):
 
 def js_list(words):
     body = textwrap.fill(', '.join(json.dumps(w, ensure_ascii=False) for w in words), width=100,
-                         initial_indent='      ', subsequent_indent='      ')
+                         initial_indent='      ', subsequent_indent='      ',
+                         break_on_hyphens=False, break_long_words=False)
     return '[\n' + body + '\n    ]'
 
 
