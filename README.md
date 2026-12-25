@@ -29,6 +29,15 @@ Chanter une chanson contenant le mot, puis toucher la ligne du joueur pour avanc
 
 Le pointage est sauvegardé localement dans le navigateur ; l'annulation est disponible pendant la session courante.
 
+### Juge Gemini (facultatif)
+
+Pendant une carte, le micro écoute le chant et Gemini (API Live) joue le rôle de juge : quand quelqu'un arrête de chanter et que Gemini reconnaît **au moins une phrase** d'une vraie chanson, une popup affiche le titre et l'artiste. Gemini ne parle jamais ; s'il n'est pas sûr, ou si c'est plus court qu'une phrase, rien ne s'affiche.
+
+- **Quand il écoute :** dès qu'un nouveau mot est pigé, jusqu'au prochain mot ou jusqu'à ce qu'on donne les points. Le micro de l'en-tête indique l'état (connexion, à l'écoute, chant entendu, erreur) ; le toucher met le juge en pause, le relance ou réessaie après une erreur. La popup disparaît aux points, au prochain mot, ou en la touchant.
+- **Activation :** à l'accueil, toucher « Juge Gemini » et coller une clé API Gemini ([en obtenir une](https://aistudio.google.com/apikey)). La clé est vérifiée, puis conservée **uniquement dans le navigateur de l'appareil** (clé `micro2_judge`) : elle n'est jamais dans le dépôt, chaque personne utilise la sienne. Sans clé, le jeu fonctionne exactement comme avant.
+- **À savoir :** le son est envoyé à Google tant que le juge écoute, et l'usage est facturé ou limité selon la clé du joueur (on peut restreindre la clé à l'adresse du jeu dans Google AI Studio). Le micro demande une autorisation, et il faut une connexion internet plus HTTPS ou `localhost`.
+- **Technique :** `assets/judge.js` ouvre une connexion WebSocket avec le modèle `gemini-live-1` (constante `MODEL`, à mettre à jour si Google en change) et lui donne un seul outil, `song_found(title, artist)`. Les modèles Live répondent en audio, qui est ignoré : seul l'appel de l'outil est utilisé. `assets/pcm-worklet.js` convertit le micro en PCM 16 kHz.
+
 ### Mots déjà joués
 
 Un mot pigé ne revient plus, **même dans les parties suivantes**, jusqu'à une réinitialisation des mots. La réinitialisation se fait uniquement depuis l'accueil, avec la pastille « N mots joués » (elle apparaît dès qu'un mot a été joué). Pendant une partie, rien n'indique les mots restants ; si le paquet d'une langue est épuisé à ce niveau, son bouton est grisé, et il suffit de recommencer (↻) puis de réinitialiser les mots à l'accueil. Annuler une pige remet son mot dans le paquet. Les mots joués sont conservés dans le navigateur (clé `micro2_used`), séparément de la partie en cours.
@@ -54,6 +63,7 @@ Le classement est calculé séparément pour le français (environ 18 000 chanso
 - `assets/styles.css` : thème bleu nuit avec turquoise (français) et rose (anglais), et mises en page téléphone/tablette (la taille de la grille dépend du nombre de joueurs).
 - `assets/app.js` : état, interactions et règles du jeu.
 - `assets/boot.js` : écran de chargement avec barre de progression, et enregistrement du service worker.
+- `assets/judge.js` et `assets/pcm-worklet.js` : juge Gemini (micro, connexion à l'API Live, popup de la chanson).
 - `assets/words.js` : mots par langue et par niveau. **Fichier généré**, ne pas le modifier à la main.
 - `assets/favicon.svg` : le logo, source des icônes.
 - `assets/icons/` et `assets/splash/` : icônes de l'application et écrans de démarrage iOS. **Fichiers générés** par `tools/build_icons.mjs`.

@@ -8,6 +8,8 @@ const SHELL = [
   'assets/styles.css',
   'assets/app.js',
   'assets/words.js',
+  'assets/judge.js',
+  'assets/pcm-worklet.js',
   'assets/boot.js',
   'assets/favicon.svg',
   'assets/fonts/rubik-italic-latin.woff2',

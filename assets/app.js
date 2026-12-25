@@ -175,13 +175,18 @@ function setup() {
         ${setupPlayers.map((id, i) => `<button class="tile" data-player="${i}" aria-label="Joueur ${i + 1} : ${pawnFor(id).label}">${pawn(id)}</button>`).join('')}
         ${setupPlayers.length < PAWNS.length ? `<button id="add" class="tile-add" aria-label="Ajouter un joueur">${icon('plus')}</button>` : ''}
       </div>
-      ${usedCount() ? `<button id="words-reset" class="used-pill" aria-label="Réinitialiser les mots déjà joués">${icon('restart')}<span>${usedCount()} ${usedCount() > 1 ? 'mots joués' : 'mot joué'}</span></button>` : ''}
+      <div class="pills">
+        ${Judge.supported() ? `<button id="judge-settings" class="used-pill" aria-label="Réglages du juge Gemini"><span class="dot ${Judge.enabled() ? 'on' : ''}"></span><span>Juge Gemini${Judge.config().key ? (Judge.config().on ? ' · activé' : ' · désactivé') : ''}</span></button>` : ''}
+        ${usedCount() ? `<button id="words-reset" class="used-pill" aria-label="Réinitialiser les mots déjà joués">${icon('restart')}<span>${usedCount()} ${usedCount() > 1 ? 'mots joués' : 'mot joué'}</span></button>` : ''}
+      </div>
     </main>
     <div class="dock"><button id="start" class="btn btn-primary">${icon('play', 'fill')} Jouer</button></div>`;
   document.querySelectorAll('[data-level]').forEach(button => button.onclick = () => { setupLevel = button.dataset.level; setup(); });
   document.querySelectorAll('[data-player]').forEach(button => button.onclick = () => editPlayer(Number(button.dataset.player)));
   const wordsReset = $('#words-reset');
   if (wordsReset) wordsReset.onclick = askWordReset;
+  const judgeButton = $('#judge-settings');
+  if (judgeButton) judgeButton.onclick = judgeSettings;
   const add = $('#add');
   if (add) {
     add.onclick = () => {
@@ -212,6 +217,92 @@ function askWordReset() {
   ], 'pair');
 }
 
+// --- Juge Gemini : popup de la chanson reconnue et réglages ---
+const esc = text => String(text).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const JUDGE_ERRORS = {
+  mic: 'Micro refusé. Autorise-le dans les réglages du navigateur.',
+  audio: 'Le son est bloqué. Touche le micro pour réessayer.',
+  key: 'Clé refusée par Google. Vérifie-la dans les réglages du juge.',
+  network: 'Gemini est injoignable. Touche le micro pour réessayer.'
+};
+const JUDGE_STATUS_LABELS = {
+  off: 'Juge Gemini en pause',
+  connecting: 'Juge Gemini : connexion',
+  listening: 'Juge Gemini à l\'écoute',
+  hearing: 'Juge Gemini entend du chant',
+  error: 'Juge Gemini indisponible'
+};
+let toastTimer;
+
+function showToast(html, { kind = 'info', ms = 6000 } = {}) {
+  const toast = $('#toast');
+  toast.className = `toast toast-${kind}`;
+  toast.innerHTML = html;
+  toast.hidden = false;
+  clearTimeout(toastTimer);
+  if (ms) toastTimer = setTimeout(hideToast, ms);
+}
+
+function hideToast() {
+  clearTimeout(toastTimer);
+  $('#toast').hidden = true;
+}
+
+const notify = (text, kind = 'info') => showToast(`<span class="toast-text"><strong>${esc(text)}</strong></span>`, { kind });
+
+function showSong({ title, artist }) {
+  showToast(
+    `<span class="toast-icon">${icon('note')}</span><span class="toast-text"><small>Chanson reconnue</small><strong>${esc(title)}</strong>${artist ? `<span>${esc(artist)}</span>` : ''}</span>`,
+    { kind: 'song', ms: 20000 }
+  );
+}
+
+function refreshJudgeChip() {
+  const chip = $('#judge');
+  if (!chip) return;
+  chip.className = `icon-btn judge-chip is-${Judge.status()}`;
+  chip.setAttribute('aria-label', JUDGE_STATUS_LABELS[Judge.status()]);
+}
+
+// Touche le micro de l'en-tête : réessayer après une erreur, ou mettre le juge en pause / le relancer
+function toggleJudge() {
+  if (!state || !state.word || state.done) return;
+  if (Judge.status() === 'off' || Judge.status() === 'error') Judge.start();
+  else {
+    Judge.stop();
+    hideToast();
+  }
+}
+
+function judgeSettings() {
+  const config = Judge.config();
+  dialog('Juge Gemini', `<p class="sheet-note">Pendant chaque carte, Gemini écoute le chant et affiche la chanson qu'il reconnaît, sans jamais parler. Le son est envoyé à Google pendant la carte ; la clé reste sur cet appareil. <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">Obtenir une clé</a></p>
+    <input id="judge-key" class="field" type="password" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" aria-label="Clé API Gemini" placeholder="${config.key ? 'Clé enregistrée (vide pour la garder)' : 'Clé API Gemini'}">`,
+  [{ label: config.key ? 'Enregistrer' : 'Activer le juge', kind: 'primary', action: saveJudgeKey }],
+  'stack',
+  config.key ? [
+    { label: config.on ? 'Désactiver le juge' : 'Réactiver le juge', action: () => { Judge.save({ on: !config.on }); setup(); } },
+    { label: 'Supprimer la clé', kind: 'danger', action: () => { Judge.save({ key: '', on: true }); notify('Clé supprimée de cet appareil.'); setup(); } }
+  ] : []);
+}
+
+async function saveJudgeKey() {
+  const key = $('#judge-key').value.trim() || Judge.config().key;
+  if (!key) {
+    notify('Colle ta clé API Gemini pour activer le juge.', 'error');
+    return;
+  }
+  showToast('<span class="toast-text"><strong>Vérification de la clé…</strong></span>', { ms: 0 });
+  const result = await Judge.test(key);
+  if (!result.ok) {
+    notify(JUDGE_ERRORS[result.reason] || JUDGE_ERRORS.network, 'error');
+    return;
+  }
+  Judge.save({ key, on: true });
+  notify('Juge Gemini activé.', 'ok');
+  setup();
+}
+
 function editPlayer(index) {
   const remove = setupPlayers.length > MIN_PLAYERS
     ? [{ label: 'Retirer ce joueur', html: `${icon('trash')}<span>Retirer</span>`, kind: 'danger', action: () => { setupPlayers.splice(index, 1); setup(); } }]
@@ -240,6 +331,7 @@ function play() {
   $('#app').innerHTML = `<header class="bar">
       ${brand('small')}
       <div class="bar-actions">
+        ${Judge.enabled() ? `<button id="judge" class="icon-btn judge-chip is-${Judge.status()}" aria-label="${JUDGE_STATUS_LABELS[Judge.status()]}">${icon('mic')}</button>` : ''}
         <span class="level-chip" role="img" aria-label="Niveau : ${level.label}">${levelIcon(level)}</span>
         <button id="undo" class="icon-btn" aria-label="Annuler" ${undoStack.length ? '' : 'disabled'}>${icon('undo')}</button>
         <button id="new" class="icon-btn" aria-label="Nouvelle partie">${icon('restart')}</button>
@@ -273,7 +365,11 @@ function play() {
   document.querySelectorAll('[data-lang]').forEach(button => button.onclick = () => next(button.dataset.lang));
   document.querySelectorAll('[data-score]').forEach(button => button.onclick = () => score(Number(button.dataset.score), points));
   document.querySelectorAll('[data-mute]').forEach(button => button.onclick = () => mute(Number(button.dataset.mute)));
+  const judgeChip = $('#judge');
+  if (judgeChip) judgeChip.onclick = toggleJudge;
   $('#undo').onclick = () => {
+    Judge.stop();
+    hideToast();
     const previous = JSON.parse(undoStack.pop());
     state = previous.state;
     used = previous.used;
@@ -303,11 +399,15 @@ function next(lang) {
   snapshot();
   draw(lang);
   save();
+  hideToast();
   play();
+  Judge.start(); // le juge écoute dès qu'un nouveau mot arrive, jusqu'au prochain mot ou aux points
 }
 
 function score(index, points) {
   if (state.done || !state.word || state.muted.includes(index)) return;
+  Judge.stop();
+  hideToast();
   snapshot();
   const player = state.pl[index];
   player.s = Math.min(10, player.s + points);
@@ -334,6 +434,8 @@ function mute(index) {
 }
 
 function reset() {
+  Judge.stop();
+  hideToast();
   if (state) {
     setupPlayers = state.pl.map(p => pawnFor(p.e).id);
     setupLevel = levelFor(state.level).id;
@@ -364,5 +466,12 @@ function win(player) {
     { label: 'Rejouer', kind: 'primary', action: reset }
   ], 'pair');
 }
+
+Judge.onStatus((status, detail) => {
+  refreshJudgeChip();
+  if (status === 'error') notify(JUDGE_ERRORS[detail] || JUDGE_ERRORS.network, 'error');
+});
+Judge.onSong(showSong);
+$('#toast').onclick = hideToast;
 
 state ? play() : setup();
