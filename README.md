@@ -17,7 +17,7 @@ Aucune installation ni connexion n'est nécessaire pour jouer (la police du logo
 
 Les touches **Français** et **Anglais** pigent une carte : turquoise (`#54c2b7`) pour le français, rose (`#e84682`) pour l'anglais, avec l'étiquette de langue et les points à gagner. La carte ne change que lorsqu'on touche l'un de ces deux boutons.
 
-Chanter une chanson contenant le mot, puis toucher la ligne du joueur pour avancer son pion dans la grille de 0 à 10. Le premier à 10 gagne. Le bouton silence d'un joueur le rend muet pour la carte en cours (un seul jeton par joueur et par partie).
+Chanter une chanson contenant le mot, puis toucher la ligne du joueur pour avancer son pion dans la grille de 0 à 10. Le premier à 10 gagne. Le bouton silence d'un joueur le rend muet pour la carte en cours ; il peut l'utiliser autant de fois qu'il veut dans la partie (une fois par carte, il se libère à la carte suivante).
 
 Le pointage est sauvegardé localement dans le navigateur ; l'annulation est disponible pendant la session courante.
 

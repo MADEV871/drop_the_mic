@@ -191,7 +191,7 @@ function setup() {
     };
   }
   $('#start').onclick = () => {
-    state = { pl: setupPlayers.map(e => ({ e, s: 0, t: 1 })), muted: [], done: false, word: '', lang: 'fr', level: setupLevel };
+    state = { pl: setupPlayers.map(e => ({ e, s: 0 })), muted: [], done: false, word: '', lang: 'fr', level: setupLevel };
     undoStack = [];
     save();
     play();
@@ -262,7 +262,7 @@ function play() {
             <button class="track" data-score="${i}" aria-label="Donner ${points} ${points > 1 ? 'points' : 'point'} à ${info.label}, joueur ${i + 1}, ${p.s} sur 10" ${state.done || !state.word || muted ? 'disabled' : ''}>
               ${Array.from({ length: 11 }, (_, n) => `<span class="cell ${n <= p.s ? 'passed' : ''} ${n === 10 ? 'finish' : ''}">${n === p.s ? pawn(p.e) : n === 10 ? icon('star') : ''}</span>`).join('')}
             </button>
-            <button class="mute ${muted ? 'active' : ''}" data-mute="${i}" aria-label="Silence, joueur ${i + 1}" ${!p.t || !state.word || state.done ? 'disabled' : ''}>${icon('mute')}</button>
+            <button class="mute ${muted ? 'active' : ''}" data-mute="${i}" aria-label="Silence, joueur ${i + 1}" ${muted || !state.word || state.done ? 'disabled' : ''}>${icon('mute')}</button>
           </div>`;
         }).join('')}
       </section>
@@ -323,12 +323,10 @@ function score(index, points) {
   }
 }
 
-// Le joueur qui touche son bouton silence se tait pour la carte en cours
+// Le joueur qui touche son bouton silence se tait pour la carte en cours ; il peut le refaire à chaque carte
 function mute(index) {
-  const player = state.pl[index];
-  if (state.done || !state.word || !player.t || state.muted.includes(index)) return;
+  if (state.done || !state.word || state.muted.includes(index)) return;
   snapshot();
-  player.t = 0;
   state.muted.push(index);
   beep([300, 200]);
   save();
