@@ -21,6 +21,10 @@ Chanter une chanson contenant le mot, puis toucher la ligne du joueur pour avanc
 
 Le pointage est sauvegardé localement dans le navigateur ; l'annulation est disponible pendant la session courante.
 
+### Mots déjà joués
+
+Un mot pigé ne revient plus, **même dans les parties suivantes**, jusqu'à une réinitialisation des mots. Le petit compteur sur chaque bouton de langue indique les mots restants au niveau choisi ; quand un paquet est vide, toucher le bouton propose de tout réinitialiser. On peut aussi réinitialiser à tout moment : depuis l'accueil (pastille « N mots joués ») ou en partie (bouton ↻ puis « Réinitialiser les mots »). Annuler une pige remet son mot dans le paquet. Les mots joués sont conservés dans le navigateur (clé `micro2_used`), séparément de la partie en cours.
+
 ## Niveaux
 
 Un mot est d'autant plus facile qu'il se retrouve dans beaucoup de paroles de chansons, à toutes les époques. Le jeu compte 600 mots : 300 en français et 300 en anglais, soit **100 mots par niveau et par langue**.

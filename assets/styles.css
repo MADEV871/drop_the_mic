@@ -112,6 +112,9 @@ button:focus-visible { outline: 2px solid var(--sky); outline-offset: 3px; }
 .tile-add { aspect-ratio: 1; display: grid; place-items: center; border-radius: 20px; background: var(--surface-2); color: var(--blue-light); }
 .tile-add:active { background: var(--line); }
 .tile-add .icon { width: 30px; height: 30px; }
+.used-pill { justify-self: center; min-height: 40px; padding: 0 16px; display: inline-flex; align-items: center; gap: 8px; border-radius: 99px; background: var(--surface); border: 1px solid var(--line); color: var(--muted); font-size: 14px; font-weight: 600; }
+.used-pill:active { background: var(--surface-2); }
+.used-pill .icon { width: 16px; height: 16px; }
 .dock { position: fixed; left: 0; right: 0; bottom: 0; padding: 28px 20px calc(14px + env(safe-area-inset-bottom)); background: linear-gradient(transparent, var(--bg) 38%); }
 .dock .btn { display: flex; width: 100%; max-width: 520px; min-height: 58px; margin: 0 auto; }
 
@@ -156,6 +159,8 @@ button:focus-visible { outline: 2px solid var(--sky); outline-offset: 3px; }
 .points-bottom { left: 16px; bottom: 16px; }
 .word { max-width: 100%; text-align: center; font-weight: 800; line-height: 1; letter-spacing: -.03em; overflow-wrap: anywhere; text-shadow: 0 2px 14px #0003; font-size: 2rem; font-size: min(22cqi, calc(125cqi / var(--len)), 120px); }
 .draw { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.count { min-width: 28px; padding: 2px 8px; border-radius: 99px; background: #00000030; font-size: 13px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.btn.is-empty { opacity: .5; }
 
 .board { display: grid; align-content: start; gap: var(--lane-gap); }
 .scale, .lane { display: grid; grid-template-columns: minmax(0, 1fr) var(--mute-w); gap: 8px; }
@@ -184,6 +189,7 @@ button:focus-visible { outline: 2px solid var(--sky); outline-offset: 3px; }
 .sheet { width: 100%; max-width: 520px; max-height: 90dvh; overflow: auto; outline: none; padding: 12px 20px calc(24px + env(safe-area-inset-bottom)); background: var(--surface); border-radius: 28px 28px 0 0; border-top: 1px solid var(--line); animation: rise .24s ease-out; }
 .sheet::before { content: ""; display: block; width: 40px; height: 4px; margin: 0 auto 20px; border-radius: 2px; background: var(--line); }
 .sheet h2 { margin: 0 0 20px; text-align: center; font-size: 23px; font-weight: 800; letter-spacing: -.03em; }
+.sheet-note { margin: -8px 0 20px; text-align: center; color: var(--muted); font-size: 15px; line-height: 1.4; }
 .sheet-actions, .sheet-footer { display: grid; gap: 10px; }
 .sheet-footer { margin-top: 18px; }
 .sheet-actions.pair { grid-template-columns: 1fr 1fr; }
