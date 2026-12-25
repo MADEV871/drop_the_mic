@@ -1,0 +1,34 @@
+{
+  "tokenUrl": "",
+  "setup": {
+    "model": "models/gemini-live-1",
+    "generationConfig": { "responseModalities": ["AUDIO"] },
+    "systemInstruction": {
+      "parts": [
+        {
+          "text": "You are the silent judge of a music party game. You NEVER speak and never produce any spoken answer. Each turn is a player singing, in French, English or any other language. If, and only if, they sang at least one full line (a whole sentence) of a real, existing song that you recognise with confidence, call the function song_found with the exact title and the artist. If they sang less than one sentence, if it is not a song, or if you are not sure, do nothing at all: no function call and no words."
+        }
+      ]
+    },
+    "tools": [
+      {
+        "functionDeclarations": [
+          {
+            "name": "song_found",
+            "description": "Report the song that the player just sang.",
+            "behavior": "NON_BLOCKING",
+            "parameters": {
+              "type": "OBJECT",
+              "properties": {
+                "title": { "type": "STRING", "description": "Exact song title" },
+                "artist": { "type": "STRING", "description": "Main artist or band" }
+              },
+              "required": ["title"]
+            }
+          }
+        ]
+      }
+    ],
+    "realtimeInputConfig": { "automaticActivityDetection": { "silenceDurationMs": 1200 } }
+  }
+}

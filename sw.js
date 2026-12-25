@@ -9,6 +9,7 @@ const SHELL = [
   'assets/app.js',
   'assets/words.js',
   'assets/judge.js',
+  'assets/judge-setup.json',
   'assets/pcm-worklet.js',
   'assets/boot.js',
   'assets/favicon.svg',

@@ -1,35 +1,18 @@
 // Juge Gemini : pendant une carte, écoute le micro et signale la chanson reconnue (API Gemini Live).
 // Gemini ne répond jamais à voix haute : il appelle seulement l'outil « song_found » quand il reconnaît
 // au moins une phrase d'une vraie chanson, sinon il reste muet et rien ne s'affiche.
-// La clé API est celle du joueur, conservée uniquement dans le navigateur de l'appareil.
+//
+// Authentification, par ordre de préférence :
+//  1. un service qui garde la clé et remet un jeton temporaire (serveur local tools/dev_server.py, ou
+//     le service en ligne server/worker.js dont l'adresse est dans assets/judge-setup.json) : rien à saisir ;
+//  2. la clé API du joueur, conservée uniquement dans le navigateur de l'appareil.
 const Judge = (() => {
-  const MODEL = 'gemini-live-1';
-  const ENDPOINT = 'wss://generativelanguage.googleapis.com/ws/google.ai.generativelanguage.v1beta.GenerativeService.BidiGenerateContent';
+  const SETUP_URL = 'assets/judge-setup.json'; // modèle, consigne et outil : partagés avec les serveurs
+  const KEY_ENDPOINT = 'wss://generativelanguage.googleapis.com/ws/google.ai.generativelanguage.v1beta.GenerativeService.BidiGenerateContent';
+  const TOKEN_ENDPOINT = KEY_ENDPOINT.replace('BidiGenerateContent', 'BidiGenerateContentConstrained');
   const STORE = 'micro2_judge';
-  const SILENCE_MS = 1200; // pause qui marque la fin du chant
   const MAX_SESSION_MS = 10 * 60 * 1000; // sécurité : le micro ne reste jamais ouvert indéfiniment
   const MAX_QUEUED_CHUNKS = 40; // environ 4 s d'audio gardées pendant la connexion
-  const INSTRUCTION = [
-    'You are the silent judge of a music party game. You NEVER speak and never produce any spoken answer.',
-    'Each turn is a player singing, in French, English or any other language.',
-    'If, and only if, they sang at least one full line (a whole sentence) of a real, existing song that you recognise with confidence, call the function song_found with the exact title and the artist.',
-    'If they sang less than one sentence, if it is not a song, or if you are not sure, do nothing at all: no function call and no words.'
-  ].join(' ');
-  const TOOLS = [{
-    functionDeclarations: [{
-      name: 'song_found',
-      description: 'Report the song that the player just sang.',
-      behavior: 'NON_BLOCKING',
-      parameters: {
-        type: 'OBJECT',
-        properties: {
-          title: { type: 'STRING', description: 'Exact song title' },
-          artist: { type: 'STRING', description: 'Main artist or band' }
-        },
-        required: ['title']
-      }
-    }]
-  }];
 
   const listeners = { status: () => {}, song: () => {} };
   let status = 'off'; // off | connecting | listening | hearing | error
@@ -38,11 +21,43 @@ const Judge = (() => {
   let counter = 0; // invalide les étapes asynchrones d'une session abandonnée
   let audioContext = null;
   let workletReady = null;
+  let setupPromise = null;
+  let serviceUrl = ''; // adresse du service de jetons, si disponible
 
   const supported = () => Boolean(
     navigator.mediaDevices && navigator.mediaDevices.getUserMedia
     && (window.AudioContext || window.webkitAudioContext) && window.AudioWorkletNode && 'WebSocket' in window
   );
+
+  function loadSetup() {
+    if (!setupPromise) {
+      setupPromise = fetch(SETUP_URL).then(response => {
+        if (!response.ok) throw new Error('judge-setup.json introuvable');
+        return response.json();
+      }).catch(error => { setupPromise = null; throw error; });
+    }
+    return setupPromise;
+  }
+
+  // Cherche un service de jetons : d'abord le serveur local de développement, puis celui de la configuration
+  async function detectService() {
+    try {
+      const { tokenUrl } = await loadSetup();
+      const local = /^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname);
+      for (const url of [local && '/api/judge-token', tokenUrl].filter(Boolean)) {
+        try {
+          const response = await fetch(url, { cache: 'no-store' });
+          if (response.ok && (await response.json()).available) {
+            serviceUrl = url;
+            return;
+          }
+        } catch (error) { /* ce service n'existe pas, on essaie le suivant */ }
+      }
+    } catch (error) {
+      console.warn('Configuration du juge indisponible.', error);
+    }
+  }
+  const ready = detectService();
 
   function config() {
     try {
@@ -61,7 +76,9 @@ const Judge = (() => {
     }
   }
 
-  const enabled = () => supported() && Boolean(config().key) && config().on;
+  // service : rien à saisir ; key : clé du joueur ; none : le juge n'est pas configuré
+  const mode = () => (serviceUrl ? 'service' : config().key ? 'key' : 'none');
+  const enabled = () => supported() && mode() !== 'none' && config().on;
 
   function setStatus(next, detail) {
     if (status === next && !detail) return;
@@ -69,19 +86,18 @@ const Judge = (() => {
     listeners.status(next, detail);
   }
 
-  const socketUrl = key => `${ENDPOINT}?key=${encodeURIComponent(key)}`;
-  const setupMessage = () => JSON.stringify({
-    setup: {
-      model: `models/${MODEL}`,
-      generationConfig: { responseModalities: ['AUDIO'] }, // les modèles Live répondent en audio, que nous ignorons
-      systemInstruction: { parts: [{ text: INSTRUCTION }] },
-      tools: TOOLS,
-      realtimeInputConfig: { automaticActivityDetection: { silenceDurationMs: SILENCE_MS } }
+  async function socketUrl() {
+    if (serviceUrl) {
+      const response = await fetch(serviceUrl, { method: 'POST', cache: 'no-store' });
+      const { token } = response.ok ? await response.json() : {};
+      if (!token) throw new Error('jeton refusé');
+      return `${TOKEN_ENDPOINT}?access_token=${encodeURIComponent(token)}`;
     }
-  });
+    return `${KEY_ENDPOINT}?key=${encodeURIComponent(config().key)}`;
+  }
 
   function closeReason(event) {
-    return /api key|permission|unauthenticated/i.test(event.reason || '') ? 'key' : 'network';
+    return /api key|permission|unauthenticated|token/i.test(event.reason || '') ? 'key' : 'network';
   }
 
   function toBase64(bytes) {
@@ -115,12 +131,17 @@ const Judge = (() => {
       session.queue = [];
       setStatus('listening');
     } else if (message.voiceActivity) {
+      if (message.voiceActivity.type === 'ACTIVITY_START') session.lastSong = '';
       setStatus(message.voiceActivity.type === 'ACTIVITY_START' ? 'hearing' : 'listening');
     } else if (message.toolCall) {
       for (const call of message.toolCall.functionCalls || []) {
         const title = String(call.args?.title || '').trim();
-        if (call.name === 'song_found' && title && !/^(unknown|none|n\/a|inconnu)$/i.test(title)) {
-          listeners.song({ title, artist: String(call.args?.artist || '').trim() });
+        const artist = String(call.args?.artist || '').trim();
+        const signature = `${title}|${artist}`.toLowerCase();
+        // Gemini rappelle parfois l'outil pour la même chanson : on n'affiche qu'une fois par passage chanté
+        if (call.name === 'song_found' && title && !/^(unknown|none|n\/a|inconnu)$/i.test(title) && signature !== session.lastSong) {
+          session.lastSong = signature;
+          listeners.song({ title, artist });
         }
         session.ws.send(JSON.stringify({
           toolResponse: { functionResponses: [{ id: call.id, name: call.name, response: { result: 'ok', scheduling: 'SILENT' } }] }
@@ -134,18 +155,26 @@ const Judge = (() => {
   async function open() {
     teardown();
     const id = ++counter;
-    const key = config().key;
-    const current = session = { ws: null, stream: null, source: null, node: null, mute: null, queue: [], ready: false, timer: null };
+    const current = session = { ws: null, stream: null, source: null, node: null, mute: null, queue: [], ready: false, timer: null, lastSong: '' };
     setStatus('connecting');
     try {
       // Le contexte audio doit être créé pendant le geste de l'utilisateur (obligatoire sur iPhone)
       audioContext = audioContext || new (window.AudioContext || window.webkitAudioContext)();
       audioContext.resume();
       const microphone = navigator.mediaDevices.getUserMedia({ audio: { channelCount: 1, echoCancellation: true, noiseSuppression: true, autoGainControl: true } });
-      microphone.catch(() => {});
+      microphone.then(stream => { if (id !== counter) stream.getTracks().forEach(track => track.stop()); }, () => {});
 
-      const ws = current.ws = new WebSocket(socketUrl(key));
-      ws.onopen = () => ws.send(setupMessage());
+      let url;
+      let setup;
+      try {
+        [url, { setup }] = await Promise.all([socketUrl(), loadSetup()]);
+      } catch (error) {
+        return fail(id, 'service');
+      }
+      if (id !== counter) return;
+
+      const ws = current.ws = new WebSocket(url);
+      ws.onopen = () => ws.send(JSON.stringify({ setup }));
       ws.onmessage = async event => {
         const raw = typeof event.data === 'string' ? event.data : await event.data.text();
         try { handleMessage(id, JSON.parse(raw)); } catch (error) { console.warn('Message Gemini illisible.', error); }
@@ -192,8 +221,14 @@ const Judge = (() => {
     }
   }
 
-  // Vérifie une clé sans micro : la connexion doit aboutir jusqu'à « setupComplete »
-  function test(key) {
+  // Vérifie une clé personnelle sans micro : la connexion doit aboutir jusqu'à « setupComplete »
+  async function test(key) {
+    let setup;
+    try {
+      ({ setup } = await loadSetup());
+    } catch (error) {
+      return { ok: false, reason: 'service' };
+    }
     return new Promise(resolve => {
       let settled = false;
       const finish = result => {
@@ -203,9 +238,9 @@ const Judge = (() => {
         try { ws.close(1000, 'fin'); } catch (error) { /* déjà fermé */ }
         resolve(result);
       };
-      const ws = new WebSocket(socketUrl(key));
+      const ws = new WebSocket(`${KEY_ENDPOINT}?key=${encodeURIComponent(key)}`);
       const timer = setTimeout(() => finish({ ok: false, reason: 'network' }), 8000);
-      ws.onopen = () => ws.send(setupMessage());
+      ws.onopen = () => ws.send(JSON.stringify({ setup }));
       ws.onmessage = async event => {
         const raw = typeof event.data === 'string' ? event.data : await event.data.text();
         try { if (JSON.parse(raw).setupComplete) finish({ ok: true }); } catch (error) { /* ignoré */ }
@@ -239,7 +274,9 @@ const Judge = (() => {
     supported,
     config,
     save,
+    mode,
     enabled,
+    ready,
     test,
     start,
     stop,

@@ -176,7 +176,7 @@ function setup() {
         ${setupPlayers.length < PAWNS.length ? `<button id="add" class="tile-add" aria-label="Ajouter un joueur">${icon('plus')}</button>` : ''}
       </div>
       <div class="pills">
-        ${Judge.supported() ? `<button id="judge-settings" class="used-pill" aria-label="Réglages du juge Gemini"><span class="dot ${Judge.enabled() ? 'on' : ''}"></span><span>Juge Gemini${Judge.config().key ? (Judge.config().on ? ' · activé' : ' · désactivé') : ''}</span></button>` : ''}
+        ${Judge.supported() ? `<button id="judge-settings" class="used-pill" aria-label="Réglages du juge Gemini"><span class="dot ${Judge.enabled() ? 'on' : ''}"></span><span>Juge Gemini${Judge.mode() !== 'none' ? (Judge.config().on ? ' · activé' : ' · désactivé') : ''}</span></button>` : ''}
         ${usedCount() ? `<button id="words-reset" class="used-pill" aria-label="Réinitialiser les mots déjà joués">${icon('restart')}<span>${usedCount()} ${usedCount() > 1 ? 'mots joués' : 'mot joué'}</span></button>` : ''}
       </div>
     </main>
@@ -222,6 +222,7 @@ const esc = text => String(text).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': 
 const JUDGE_ERRORS = {
   mic: 'Micro refusé. Autorise-le dans les réglages du navigateur.',
   audio: 'Le son est bloqué. Touche le micro pour réessayer.',
+  service: 'Le service du juge est injoignable. Touche le micro pour réessayer.',
   key: 'Clé refusée par Google. Vérifie-la dans les réglages du juge.',
   network: 'Gemini est injoignable. Touche le micro pour réessayer.'
 };
@@ -276,6 +277,12 @@ function toggleJudge() {
 
 function judgeSettings() {
   const config = Judge.config();
+  if (Judge.mode() === 'service') {
+    // Le service garde la clé : rien à saisir, on peut seulement activer ou désactiver le juge
+    dialog('Juge Gemini', `<p class="sheet-note">Pendant chaque carte, Gemini écoute le chant et affiche la chanson qu'il reconnaît, sans jamais parler. Le son est envoyé à Google pendant la carte. Aucune clé à saisir.</p>`,
+      [{ label: config.on ? 'Désactiver le juge' : 'Activer le juge', kind: config.on ? 'secondary' : 'primary', action: () => { Judge.save({ on: !config.on }); setup(); } }]);
+    return;
+  }
   dialog('Juge Gemini', `<p class="sheet-note">Pendant chaque carte, Gemini écoute le chant et affiche la chanson qu'il reconnaît, sans jamais parler. Le son est envoyé à Google pendant la carte ; la clé reste sur cet appareil. <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">Obtenir une clé</a></p>
     <input id="judge-key" class="field" type="password" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" aria-label="Clé API Gemini" placeholder="${config.key ? 'Clé enregistrée (vide pour la garder)' : 'Clé API Gemini'}">`,
   [{ label: config.key ? 'Enregistrer' : 'Activer le juge', kind: 'primary', action: saveJudgeKey }],
@@ -473,5 +480,11 @@ Judge.onStatus((status, detail) => {
 });
 Judge.onSong(showSong);
 $('#toast').onclick = hideToast;
+// Quand un service de jetons est détecté, le juge devient disponible sans clé : on rafraîchit l'écran affiché
+Judge.ready.then(() => {
+  if (!$('#overlay').hidden) return;
+  if ($('#start')) setup();
+  else if (state && $('.game')) play();
+});
 
 state ? play() : setup();

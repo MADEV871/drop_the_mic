@@ -1,0 +1,7 @@
+name = "drop-the-mic-judge"
+main = "worker.js"
+compatibility_date = "2025-01-01"
+
+[vars]
+# Sites autorisés à demander un jeton (séparés par des virgules). Ajouter l'adresse du site si elle change.
+ALLOWED_ORIGINS = "https://madev871.github.io"

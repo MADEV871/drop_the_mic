@@ -34,9 +34,22 @@ Le pointage est sauvegardé localement dans le navigateur ; l'annulation est dis
 Pendant une carte, le micro écoute le chant et Gemini (API Live) joue le rôle de juge : quand quelqu'un arrête de chanter et que Gemini reconnaît **au moins une phrase** d'une vraie chanson, une popup affiche le titre et l'artiste. Gemini ne parle jamais ; s'il n'est pas sûr, ou si c'est plus court qu'une phrase, rien ne s'affiche.
 
 - **Quand il écoute :** dès qu'un nouveau mot est pigé, jusqu'au prochain mot ou jusqu'à ce qu'on donne les points. Le micro de l'en-tête indique l'état (connexion, à l'écoute, chant entendu, erreur) ; le toucher met le juge en pause, le relance ou réessaie après une erreur. La popup disparaît aux points, au prochain mot, ou en la touchant.
-- **Activation :** à l'accueil, toucher « Juge Gemini » et coller une clé API Gemini ([en obtenir une](https://aistudio.google.com/apikey)). La clé est vérifiée, puis conservée **uniquement dans le navigateur de l'appareil** (clé `micro2_judge`) : elle n'est jamais dans le dépôt, chaque personne utilise la sienne. Sans clé, le jeu fonctionne exactement comme avant.
-- **À savoir :** le son est envoyé à Google tant que le juge écoute, et l'usage est facturé ou limité selon la clé du joueur (on peut restreindre la clé à l'adresse du jeu dans Google AI Studio). Le micro demande une autorisation, et il faut une connexion internet plus HTTPS ou `localhost`.
-- **Technique :** `assets/judge.js` ouvre une connexion WebSocket avec le modèle `gemini-live-1` (constante `MODEL`, à mettre à jour si Google en change) et lui donne un seul outil, `song_found(title, artist)`. Les modèles Live répondent en audio, qui est ignoré : seul l'appel de l'outil est utilisé. `assets/pcm-worklet.js` convertit le micro en PCM 16 kHz.
+- **Sans saisir de clé (en local) :** lancer `python tools/dev_server.py` puis ouvrir http://localhost:8765. Ce serveur lit la clé du fichier `.env` (`GOOGLE_API_KEY` ou `GEMINI_API_KEY`) et remet au navigateur un **jeton temporaire** (une seule session, 10 minutes, verrouillé sur le juge) : la clé ne quitte jamais l'ordinateur et la pastille « Juge Gemini » passe à « activé » toute seule.
+- **Sans saisir de clé (en ligne, pour tout le monde) :** il faut un petit service qui garde la clé et fabrique les jetons, car une clé ne peut pas être cachée dans un site public. `server/worker.js` est ce service (Cloudflare Worker, gratuit) ; voir « Mettre le juge en ligne » plus bas.
+- **Avec sa propre clé (repli) :** si aucun service n'est disponible, toucher « Juge Gemini » à l'accueil et coller une clé API Gemini ([en obtenir une](https://aistudio.google.com/apikey)). Elle est vérifiée puis conservée **uniquement dans le navigateur de l'appareil** (clé `micro2_judge`), jamais dans le dépôt. Sans clé ni service, le jeu fonctionne exactement comme avant.
+- **À savoir :** le son est envoyé à Google tant que le juge écoute, et l'usage compte sur la clé utilisée. Le micro demande une autorisation, et il faut une connexion internet plus HTTPS ou `localhost`.
+- **Technique :** `assets/judge.js` ouvre une connexion WebSocket avec Gemini Live. Le modèle, la consigne et l'unique outil, `song_found(title, artist)`, sont dans `assets/judge-setup.json`, partagé avec les serveurs (le modèle `gemini-live-1` est à mettre à jour si Google en change). Les modèles Live répondent en audio, qui est ignoré : seul l'appel de l'outil est utilisé. `assets/pcm-worklet.js` convertit le micro en PCM 16 kHz.
+
+#### Mettre le juge en ligne (sans clé pour les joueurs)
+
+Une fois, depuis le dossier `server/` (compte Cloudflare gratuit nécessaire) :
+
+1. `npx wrangler login`
+2. `npx wrangler secret put GEMINI_API_KEY` puis coller la clé (elle reste chez Cloudflare)
+3. `npx wrangler deploy` : affiche l'adresse du service, du type `https://drop-the-mic-judge.<compte>.workers.dev`
+4. Mettre cette adresse dans `tokenUrl` de `assets/judge-setup.json` et publier. Le juge s'active alors tout seul chez tout le monde.
+
+Sécurité : le service ne répond qu'aux sites listés dans `ALLOWED_ORIGINS` (`server/wrangler.toml`) et ne fabrique que des jetons d'une session, verrouillés sur le juge. Il reste que toute personne qui ouvre le jeu peut utiliser le juge sur **votre** clé : activer une limite de quota ou de budget pour cette clé dans Google AI Studio ou Google Cloud.
 
 ### Mots déjà joués
 
@@ -64,6 +77,9 @@ Le classement est calculé séparément pour le français (environ 18 000 chanso
 - `assets/app.js` : état, interactions et règles du jeu.
 - `assets/boot.js` : écran de chargement avec barre de progression, et enregistrement du service worker.
 - `assets/judge.js` et `assets/pcm-worklet.js` : juge Gemini (micro, connexion à l'API Live, popup de la chanson).
+- `assets/judge-setup.json` : configuration du juge (modèle, consigne, outil, adresse du service de jetons), partagée avec les serveurs.
+- `tools/dev_server.py` : serveur local de développement, avec service de jetons à partir du `.env`.
+- `server/` : service de jetons en ligne (Cloudflare Worker) pour que le juge marche sans clé chez les joueurs.
 - `assets/words.js` : mots par langue et par niveau. **Fichier généré**, ne pas le modifier à la main.
 - `assets/favicon.svg` : le logo, source des icônes.
 - `assets/icons/` et `assets/splash/` : icônes de l'application et écrans de démarrage iOS. **Fichiers générés** par `tools/build_icons.mjs`.
