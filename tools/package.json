@@ -1,0 +1,12 @@
+{
+  "name": "drop-the-mic-tools",
+  "private": true,
+  "type": "module",
+  "description": "Outils de développement (génération des icônes et des écrans de démarrage). Non nécessaire pour jouer.",
+  "scripts": {
+    "icons": "node build_icons.mjs"
+  },
+  "devDependencies": {
+    "sharp": "^0.35.6"
+  }
+}

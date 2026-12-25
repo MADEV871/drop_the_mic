@@ -2,14 +2,22 @@
 
 Jeu musical local pour 2 à 10 joueurs, conçu pour téléphone et tablette (portrait et paysage). Les cartes proposent un mot en français ou en anglais : il faut chanter une chanson qui le contient.
 
-## Jouer
+## Installer l'application
 
-1. Sur GitHub, cliquer sur **Code** puis **Download ZIP**, et décompresser le dossier.
-2. Ouvrir `index.html` dans un navigateur moderne (Chrome, Safari, Edge, Firefox).
+Le jeu est une application web (PWA) : une fois installée, elle a son icône, son nom, un écran de chargement et fonctionne sans connexion. Ouvrir ce lien sur le téléphone ou la tablette :
 
-*English: click **Code → Download ZIP**, unzip, and open `index.html` in any modern browser. The game interface is in French.*
+**https://madev871.github.io/drop_the_mic/**
 
-Aucune installation ni connexion n'est nécessaire pour jouer (la police du logo se charge en ligne et a une police de secours hors connexion).
+- **iPhone / iPad** (avec Safari) : bouton **Partager** → **Sur l'écran d'accueil** → **Ajouter**.
+- **Samsung / Android** (avec Chrome ou Samsung Internet) : menu **⋮** → **Installer l'application** (ou **Ajouter à l'écran d'accueil**).
+
+*English: open the link above, then on iPhone use Safari → Share → Add to Home Screen; on Android/Samsung use Chrome menu → Install app. The game interface is in French.*
+
+Quand une nouvelle version est publiée, l'application la récupère toute seule au prochain lancement en ligne (les parties en cours et les mots déjà joués sont conservés).
+
+### Sans installation
+
+Il est aussi possible de télécharger le projet (**Code** → **Download ZIP**, puis décompresser) et d'ouvrir `index.html` dans un navigateur. L'installation et le mode hors ligne demandent en revanche l'adresse web ci-dessus (HTTPS).
 
 ## Fonctionnement
 
@@ -40,14 +48,24 @@ Le classement est calculé séparément pour le français (environ 18 000 chanso
 
 ## Organisation
 
-- `index.html` : structure de la page, logo et bibliothèque d'icônes.
+- `index.html` : structure de la page, écran de chargement, logo et bibliothèque d'icônes.
+- `manifest.webmanifest` : nom, icônes et couleurs de l'application installée.
+- `sw.js` : service worker (mode hors ligne : réseau d'abord, cache en secours).
 - `assets/styles.css` : thème bleu nuit avec turquoise (français) et rose (anglais), et mises en page téléphone/tablette (la taille de la grille dépend du nombre de joueurs).
 - `assets/app.js` : état, interactions et règles du jeu.
+- `assets/boot.js` : écran de chargement avec barre de progression, et enregistrement du service worker.
 - `assets/words.js` : mots par langue et par niveau. **Fichier généré**, ne pas le modifier à la main.
-- `assets/favicon.svg` : icône de l'application (même logo que l'en-tête).
+- `assets/favicon.svg` : le logo, source des icônes.
+- `assets/icons/` et `assets/splash/` : icônes de l'application et écrans de démarrage iOS. **Fichiers générés** par `tools/build_icons.mjs`.
+- `assets/fonts/` : police Rubik du logo (licence SIL OFL 1.1, voir `OFL.txt`).
 - `data/words.json` : la liste des mots du jeu (à modifier pour ajouter ou retirer des mots).
 - `data/word_levels.csv` : les statistiques de chaque mot (rang, niveau, part des chansons).
 - `tools/build_words.py` : calcule les niveaux et régénère `assets/words.js` et `data/word_levels.csv`.
+- `tools/build_icons.mjs` : régénère les icônes et les écrans de démarrage à partir de `assets/favicon.svg`.
+
+### Modifier le logo ou les icônes
+
+Modifier `assets/favicon.svg`, puis `cd tools && npm install && npm run icons`. Le script réécrit `assets/icons/`, `assets/splash/` et le bloc `<!-- splash:start -->` de `index.html`.
 
 ### Modifier les mots
 

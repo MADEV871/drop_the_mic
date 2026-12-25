@@ -1,3 +1,12 @@
+/* Police du logo, incluse dans l'application (licence OFL : voir fonts/OFL.txt) */
+@font-face {
+  font-family: "Rubik";
+  font-style: italic;
+  font-weight: 300 900;
+  font-display: swap;
+  src: url(fonts/rubik-italic-latin.woff2) format("woff2");
+}
+
 :root {
   color-scheme: dark;
   --bg: #050d1f;
@@ -31,6 +40,7 @@ body {
   -webkit-tap-highlight-color: transparent;
   -webkit-user-select: none;
   user-select: none;
+  -webkit-touch-callout: none;
   touch-action: manipulation;
   overscroll-behavior: none;
 }
@@ -63,6 +73,14 @@ button:focus-visible { outline: 2px solid var(--sky); outline-offset: 3px; }
 .brand-card { flex-direction: column; gap: 12px; font-size: 34px; }
 .brand-card .logo { width: 92px; height: 92px; filter: drop-shadow(0 8px 24px #2f80ff99); }
 .brand-card .wordmark { justify-items: center; text-align: center; }
+
+/* Écran de chargement : le logo est au centre, comme sur les écrans de démarrage iOS (tools/build_icons.mjs) */
+#splash { position: fixed; inset: 0; z-index: 50; display: grid; place-items: center; background: var(--bg); transition: opacity .35s ease, visibility 0s .35s; }
+#splash.is-done { opacity: 0; visibility: hidden; pointer-events: none; }
+.splash-logo { width: 112px; height: 112px; filter: drop-shadow(0 10px 30px #2f80ff88); }
+.splash-name { position: absolute; top: calc(50% + 56px + 22px); justify-items: center; text-align: center; font-size: 40px; }
+.splash-track { position: absolute; bottom: calc(14dvh + env(safe-area-inset-bottom)); width: min(220px, 58vw); height: 6px; border-radius: 99px; background: var(--surface-2); overflow: hidden; }
+.splash-bar { width: 100%; height: 100%; border-radius: inherit; transform: scaleX(0); transform-origin: left; will-change: transform; background: linear-gradient(90deg, var(--blue), var(--sky)); box-shadow: 0 0 12px #52cfff88; }
 
 /* Barre du haut */
 .bar { position: sticky; top: 0; z-index: 2; height: var(--bar); padding: 0 16px; display: flex; align-items: center; justify-content: space-between; background: var(--bg); }

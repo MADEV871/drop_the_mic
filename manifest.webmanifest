@@ -1,0 +1,20 @@
+{
+  "id": "./",
+  "name": "Drop the mic",
+  "short_name": "Drop the mic",
+  "description": "Le jeu musical à partager entre amis : un mot, une chanson.",
+  "lang": "fr",
+  "dir": "ltr",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#050d1f",
+  "theme_color": "#050d1f",
+  "categories": ["games", "music", "entertainment"],
+  "icons": [
+    { "src": "assets/icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "assets/icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "assets/icons/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}
