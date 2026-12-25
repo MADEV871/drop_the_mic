@@ -223,6 +223,7 @@ const JUDGE_ERRORS = {
   mic: 'Micro refusé. Autorise-le dans les réglages du navigateur.',
   audio: 'Le son est bloqué. Touche le micro pour réessayer.',
   service: 'Le service du juge est injoignable. Touche le micro pour réessayer.',
+  quota: 'Le crédit ou le quota de la clé Gemini est épuisé. Vérifie la facturation dans Google AI Studio.',
   key: 'Clé refusée par Google. Vérifie-la dans les réglages du juge.',
   network: 'Gemini est injoignable. Touche le micro pour réessayer.'
 };

@@ -89,15 +89,17 @@ const Judge = (() => {
   async function socketUrl() {
     if (serviceUrl) {
       const response = await fetch(serviceUrl, { method: 'POST', cache: 'no-store' });
-      const { token } = response.ok ? await response.json() : {};
-      if (!token) throw new Error('jeton refusé');
-      return `${TOKEN_ENDPOINT}?access_token=${encodeURIComponent(token)}`;
+      const data = await response.json().catch(() => ({}));
+      if (data.token) return `${TOKEN_ENDPOINT}?access_token=${encodeURIComponent(data.token)}`;
+      throw new Error(/429|quota/i.test(data.error || '') ? 'quota' : 'token');
     }
     return `${KEY_ENDPOINT}?key=${encodeURIComponent(config().key)}`;
   }
 
   function closeReason(event) {
-    return /api key|permission|unauthenticated|token/i.test(event.reason || '') ? 'key' : 'network';
+    const reason = event.reason || '';
+    if (/quota|credits|billing|exhausted|rate.?limit/i.test(reason)) return 'quota';
+    return /api key|permission|unauthenticated|token/i.test(reason) ? 'key' : 'network';
   }
 
   function toBase64(bytes) {
@@ -172,7 +174,7 @@ const Judge = (() => {
       try {
         [url, { setup }] = await Promise.all([socketUrl(), loadSetup()]);
       } catch (error) {
-        return fail(id, 'service');
+        return fail(id, error && error.message === 'quota' ? 'quota' : 'service');
       }
       if (id !== counter) return;
 
