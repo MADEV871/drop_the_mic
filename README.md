@@ -23,7 +23,7 @@ Le pointage est sauvegardé localement dans le navigateur ; l'annulation est dis
 
 ### Mots déjà joués
 
-Un mot pigé ne revient plus, **même dans les parties suivantes**, jusqu'à une réinitialisation des mots. Le petit compteur sur chaque bouton de langue indique les mots restants au niveau choisi ; quand un paquet est vide, toucher le bouton propose de tout réinitialiser. On peut aussi réinitialiser à tout moment : depuis l'accueil (pastille « N mots joués ») ou en partie (bouton ↻ puis « Réinitialiser les mots »). Annuler une pige remet son mot dans le paquet. Les mots joués sont conservés dans le navigateur (clé `micro2_used`), séparément de la partie en cours.
+Un mot pigé ne revient plus, **même dans les parties suivantes**, jusqu'à une réinitialisation des mots. La réinitialisation se fait uniquement depuis l'accueil, avec la pastille « N mots joués » (elle apparaît dès qu'un mot a été joué). Pendant une partie, rien n'indique les mots restants ; si le paquet d'une langue est épuisé à ce niveau, son bouton est grisé, et il suffit de recommencer (↻) puis de réinitialiser les mots à l'accueil. Annuler une pige remet son mot dans le paquet. Les mots joués sont conservés dans le navigateur (clé `micro2_used`), séparément de la partie en cours.
 
 ## Niveaux
 

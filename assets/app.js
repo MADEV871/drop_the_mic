@@ -181,7 +181,7 @@ function setup() {
   document.querySelectorAll('[data-level]').forEach(button => button.onclick = () => { setupLevel = button.dataset.level; setup(); });
   document.querySelectorAll('[data-player]').forEach(button => button.onclick = () => editPlayer(Number(button.dataset.player)));
   const wordsReset = $('#words-reset');
-  if (wordsReset) wordsReset.onclick = () => askWordReset('Réinitialiser les mots ?');
+  if (wordsReset) wordsReset.onclick = askWordReset;
   const add = $('#add');
   if (add) {
     add.onclick = () => {
@@ -198,18 +198,15 @@ function setup() {
   };
 }
 
-// Remet tous les mots en jeu ; la carte affichée reste exclue pour ne pas être repigée tout de suite
+// Remet tous les mots en jeu (uniquement depuis l'accueil, entre deux parties)
 function resetWords() {
   used = { fr: [], en: [] };
-  if (state && state.word && !state.done) used[state.lang].push(state.word);
-  undoStack = [];
   save();
-  if (state) play();
-  else setup();
+  setup();
 }
 
-function askWordReset(title) {
-  dialog(title, '<p class="sheet-note">Tous les mots déjà joués reviendront dans les paquets.</p>', [
+function askWordReset() {
+  dialog('Réinitialiser les mots ?', '<p class="sheet-note">Tous les mots déjà joués reviendront dans les paquets.</p>', [
     { label: 'Annuler' },
     { label: 'Réinitialiser', kind: 'primary', action: resetWords }
   ], 'pair');
@@ -239,8 +236,7 @@ function play() {
   const previous = Array.from(document.querySelectorAll('.track .pawn'), element => element.getBoundingClientRect().left);
   const points = state.word ? pointsFor(state.word, state.lang) : 1;
   const level = levelFor(state.level);
-  const left = { fr: available('fr', state.level).length, en: available('en', state.level).length };
-  const drawButton = (lang, name) => `<button class="btn btn-${lang} ${left[lang] ? '' : 'is-empty'}" data-lang="${lang}" aria-label="${name}, ${left[lang]} ${left[lang] > 1 ? 'mots restants' : 'mot restant'}" ${state.done ? 'disabled' : ''}>${name}<span class="count">${left[lang]}</span></button>`;
+  const drawButton = (lang, name) => `<button class="btn btn-${lang}" data-lang="${lang}" ${state.done || !available(lang, state.level).length ? 'disabled' : ''}>${name}</button>`;
   $('#app').innerHTML = `<header class="bar">
       ${brand('small')}
       <div class="bar-actions">
@@ -287,9 +283,7 @@ function play() {
   $('#new').onclick = () => dialog('Recommencer ?', '', [
     { label: 'Annuler' },
     { label: 'Oui', kind: 'primary', action: reset }
-  ], 'pair', [
-    { label: 'Réinitialiser les mots', html: `${icon('restart')}<span>Réinitialiser les mots</span>`, kind: 'danger', action: () => askWordReset('Réinitialiser les mots ?') }
-  ]);
+  ], 'pair');
 }
 
 // Fait glisser les pions de leur ancienne case vers la nouvelle
@@ -305,11 +299,7 @@ function glide(previous) {
 }
 
 function next(lang) {
-  if (state.done) return;
-  if (!available(lang, state.level).length) {
-    askWordReset(`Plus de mots en ${lang === 'fr' ? 'français' : 'anglais'}`);
-    return;
-  }
+  if (state.done || !available(lang, state.level).length) return;
   snapshot();
   draw(lang);
   save();
