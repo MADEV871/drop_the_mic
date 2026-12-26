@@ -138,6 +138,24 @@ button:focus-visible { outline: 2px solid var(--sky); outline-offset: 3px; }
 .tile-add { aspect-ratio: 1; display: grid; place-items: center; border-radius: 20px; background: var(--surface-2); color: var(--blue-light); }
 .tile-add:active { background: var(--line); }
 .tile-add .icon { width: 30px; height: 30px; }
+.timer-setting { display: grid; padding: 4px 16px; border-radius: 18px; background: var(--surface); border: 1.5px solid var(--line); }
+.timer-switch { min-height: 50px; display: flex; align-items: center; justify-content: space-between; gap: 12px; width: 100%; font-size: 16px; font-weight: 700; text-align: left; }
+.timer-switch-label { display: inline-flex; align-items: center; gap: 10px; }
+.timer-switch-label .icon { width: 22px; height: 22px; color: var(--sky); filter: drop-shadow(0 0 5px var(--sky)); }
+.switch { position: relative; width: 50px; height: 30px; flex-shrink: 0; border-radius: 99px; background: #26365f; transition: background .2s; }
+.switch i { position: absolute; top: 3px; left: 3px; width: 24px; height: 24px; border-radius: 50%; background: #fff; box-shadow: 0 1px 4px #0006; transition: transform .2s; }
+.timer-switch[aria-checked="true"] .switch { background: var(--blue); box-shadow: 0 0 12px #2f80ff88; }
+.timer-switch[aria-checked="true"] .switch i { transform: translateX(20px); }
+.timer-range { display: grid; grid-template-columns: minmax(0, 1fr) 76px; align-items: center; gap: 14px; padding-bottom: 10px; }
+.timer-range output { text-align: right; font-size: 20px; font-weight: 800; font-variant-numeric: tabular-nums; color: var(--sky); text-shadow: 0 0 12px #52cfff66; white-space: nowrap; }
+.timer-range input { -webkit-appearance: none; appearance: none; width: 100%; height: 36px; margin: 0; background: transparent; cursor: pointer; }
+.timer-range input::-webkit-slider-runnable-track { height: 8px; border-radius: 99px; background: linear-gradient(90deg, var(--sky) var(--p), #26365f var(--p)); }
+.timer-range input::-moz-range-track { height: 8px; border-radius: 99px; background: #26365f; }
+.timer-range input::-moz-range-progress { height: 8px; border-radius: 99px; background: var(--sky); }
+.timer-range input::-webkit-slider-thumb { -webkit-appearance: none; width: 26px; height: 26px; margin-top: -9px; border-radius: 50%; border: 0; background: #fff; box-shadow: 0 0 0 4px #52cfff55, 0 2px 8px #0008; }
+.timer-range input::-moz-range-thumb { width: 26px; height: 26px; border-radius: 50%; border: 0; background: #fff; box-shadow: 0 0 0 4px #52cfff55, 0 2px 8px #0008; }
+.timer-range input:focus-visible { outline: none; }
+.timer-range input:focus-visible::-webkit-slider-thumb { box-shadow: 0 0 0 4px var(--sky), 0 2px 8px #0008; }
 .used-pill { justify-self: center; min-height: 40px; padding: 0 16px; display: inline-flex; align-items: center; gap: 8px; border-radius: 99px; background: var(--surface); border: 1px solid var(--line); color: var(--muted); font-size: 14px; font-weight: 600; }
 .used-pill:active { background: var(--surface-2); }
 .used-pill .icon { width: 16px; height: 16px; }
@@ -187,8 +205,13 @@ button:focus-visible { outline: 2px solid var(--sky); outline-offset: 3px; }
 .points-top { top: 16px; right: 16px; }
 .points-bottom { left: 16px; bottom: 16px; }
 
-/* Chronomètre de la carte : un anneau qui se vide, en bas à droite */
-.timer { position: absolute; right: 14px; bottom: 12px; width: 52px; height: 52px; display: grid; place-items: center; border-radius: 50%; background: #0000002e; color: #fff; }
+/* Minuteur de la carte : bouton de relance et anneau qui se vide, en bas à droite */
+.timer-zone { position: absolute; right: 14px; bottom: 12px; display: flex; align-items: center; gap: 8px; }
+.timer-restart { width: 44px; height: 44px; display: grid; place-items: center; border-radius: 50%; background: #0000002e; color: #fff; transition: background .2s, color .2s, transform .1s; }
+.timer-restart:active { transform: scale(.92); background: #00000052; }
+.timer-restart .icon { width: 24px; height: 24px; }
+.timer-restart.is-attn { background: #fff; color: var(--deep); animation: halo 1.4s ease-out infinite; }
+.timer { position: relative; width: 52px; height: 52px; display: grid; place-items: center; border-radius: 50%; background: #0000002e; color: #fff; }
 .timer svg { position: absolute; inset: 0; width: 100%; height: 100%; transform: rotate(-90deg); fill: none; stroke-width: 4; }
 .timer-track { stroke: #ffffff40; }
 .timer-ring { stroke: #fff; stroke-linecap: round; transition: stroke-dashoffset .22s linear, stroke .3s; }
@@ -200,9 +223,9 @@ button:focus-visible { outline: 2px solid var(--sky); outline-offset: 3px; }
 .timer.is-expired .timer-ring { stroke: #ff6b6b; }
 .timer.is-expired .timer-num { color: #ff9a9a; }
 
-/* Temps écoulé : la carte se voile et l'indication s'affiche avant la carte suivante */
+/* Temps écoulé : la carte se voile un instant, puis redevient normale ; elle reste en jeu */
 .card.is-timeup { animation: shake .4s ease-in-out; }
-.timeup { position: absolute; inset: 0; z-index: 2; display: grid; place-items: center; padding: 20px; border-radius: inherit; background: #050d1fd9; text-align: center; animation: fade .2s ease-out; }
+.timeup { position: absolute; inset: 0; z-index: 2; display: grid; place-items: center; padding: 20px; border-radius: inherit; background: #050d1fd9; text-align: center; pointer-events: none; animation: fade .2s ease-out, fade-out .3s ease-in 1.3s forwards; }
 .timeup strong { font-size: clamp(26px, 9cqi, 40px); font-weight: 800; letter-spacing: -.03em; color: #ff9a9a; text-shadow: 0 0 24px #ff6b6b88; }
 .word { max-width: 100%; text-align: center; font-weight: 800; line-height: 1; letter-spacing: -.03em; overflow-wrap: anywhere; text-shadow: 0 2px 14px #0003; font-size: 2rem; font-size: min(22cqi, calc(125cqi / var(--len)), 120px); }
 .draw { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
@@ -270,6 +293,8 @@ button:focus-visible { outline: 2px solid var(--sky); outline-offset: 3px; }
 @keyframes pulse { to { transform: scale(1.18); } }
 @keyframes shake { 20% { transform: translateX(-9px); } 40% { transform: translateX(8px); } 60% { transform: translateX(-5px); } 80% { transform: translateX(3px); } }
 @keyframes fade { from { opacity: 0; } }
+@keyframes fade-out { to { opacity: 0; } }
+@keyframes halo { from { box-shadow: 0 0 0 0 #ffffffb0; } to { box-shadow: 0 0 0 12px #ffffff00; } }
 
 /* Tablette : plus d'espace pour la grille */
 @media (min-width: 700px) {

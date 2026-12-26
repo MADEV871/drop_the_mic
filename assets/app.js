@@ -159,7 +159,7 @@ function card() {
   const points = pointsFor(state.word, lang);
   const animation = dealt ? ' deal' : '';
   dealt = false;
-  return `<div id="card" class="card card-${lang}${animation}" role="img" aria-label="${lang === 'fr' ? 'Mot français' : 'Mot anglais'} : ${state.word}, ${points} ${points > 1 ? 'points' : 'point'}">
+  return `<div id="card" class="card card-${lang}${animation}" role="group" aria-label="${lang === 'fr' ? 'Mot français' : 'Mot anglais'} : ${state.word}, ${points} ${points > 1 ? 'points' : 'point'}">
     <span class="card-tag">${lang === 'fr' ? 'FR' : 'EN'}</span>
     <span class="card-points points-top">+${points}</span>
     <strong class="word" style="--len:${state.word.length}">${state.word}</strong>
@@ -178,6 +178,16 @@ function setup() {
         ${setupPlayers.map((id, i) => `<button class="tile" data-player="${i}" aria-label="Joueur ${i + 1} : ${pawnFor(id).label}">${pawn(id)}</button>`).join('')}
         ${setupPlayers.length < PAWNS.length ? `<button id="add" class="tile-add" aria-label="Ajouter un joueur">${icon('plus')}</button>` : ''}
       </div>
+      <section class="timer-setting">
+        <button id="timer-toggle" class="timer-switch" type="button" role="switch" aria-checked="${timerSettings.on}">
+          <span class="timer-switch-label">${icon('timer')}<span>Minuteur</span></span>
+          <span class="switch" aria-hidden="true"><i></i></span>
+        </button>
+        ${timerSettings.on ? `<div class="timer-range">
+          <input id="timer-seconds" type="range" min="${TIMER_MIN}" max="${TIMER_MAX}" step="${TIMER_STEP}" value="${timerSettings.seconds}" style="--p:${rangePercent(timerSettings.seconds)}%" aria-label="Durée du minuteur">
+          <output id="timer-value" for="timer-seconds">${formatSeconds(timerSettings.seconds)}</output>
+        </div>` : ''}
+      </section>
       <div class="pills">
         ${Judge.supported() ? `<button id="judge-settings" class="used-pill" aria-label="Réglages du juge IA"><span class="dot ${Judge.enabled() ? 'on' : ''}"></span><span>Juge IA${Judge.mode() !== 'none' ? (Judge.config().on ? ' · activé' : ' · désactivé') : ''}</span></button>` : ''}
         ${usedCount() ? `<button id="words-reset" class="used-pill" aria-label="Réinitialiser les mots déjà joués">${icon('restart')}<span>${usedCount()} ${usedCount() > 1 ? 'mots joués' : 'mot joué'}</span></button>` : ''}
@@ -188,6 +198,18 @@ function setup() {
   document.querySelectorAll('[data-player]').forEach(button => button.onclick = () => editPlayer(Number(button.dataset.player)));
   const wordsReset = $('#words-reset');
   if (wordsReset) wordsReset.onclick = askWordReset;
+  $('#timer-toggle').onclick = () => {
+    saveTimerSettings({ on: !timerSettings.on });
+    setup();
+  };
+  const timerSlider = $('#timer-seconds');
+  if (timerSlider) {
+    timerSlider.oninput = () => {
+      saveTimerSettings({ seconds: timerSlider.value });
+      timerSlider.style.setProperty('--p', `${rangePercent(timerSettings.seconds)}%`);
+      $('#timer-value').textContent = formatSeconds(timerSettings.seconds);
+    };
+  }
   const judgeButton = $('#judge-settings');
   if (judgeButton) judgeButton.onclick = judgeSettings;
   const add = $('#add');
@@ -276,33 +298,64 @@ function showSong({ title, artist }) {
   );
 }
 
-// --- Chronomètre : une carte reste CARD_SECONDS secondes ; sans réponse, on passe à la suivante ---
-const CARD_SECONDS = 10;
-const TIME_UP_MS = 1600; // durée de l'indication « Temps écoulé » avant la carte suivante
+// --- Minuteur (facultatif) : réglé à l'accueil, il court pendant une carte. Le temps écoulé ne change pas la carte :
+// c'est le joueur qui pige la suivante, ou qui relance le minuteur (droit de réplique) ---
+const TIMER_KEY = 'micro2_timer';
+const TIMER_MIN = 5;
+const TIMER_MAX = 120;
+const TIMER_STEP = 5;
+const TIME_UP_MS = 1600; // durée de l'indication « Temps écoulé »
 const JUDGE_GRACE_MS = 4000; // si quelqu'un chante encore à 0, on attend le verdict du juge, au plus ce délai
-const RING = 2 * Math.PI * 19; // circonférence de l'anneau du chronomètre (rayon 19)
-const timer = { state: 'off', end: 0, remaining: 0, id: 0 }; // off | running | paused | found | expired
+const RING = 2 * Math.PI * 19; // circonférence de l'anneau du minuteur (rayon 19)
+const timer = { state: 'off', end: 0, remaining: 0, total: 0, id: 0 }; // off | running | paused | found | expired
 const timerPauses = new Set(); // raisons de pause en cours (fenêtre ouverte, application en arrière-plan)
 let timeUpTimeout = 0;
 
-const timerLeft = () => (timer.state === 'running' ? Math.max(0, timer.end - Date.now()) : timer.remaining);
+const clampSeconds = value => {
+  const seconds = Math.round(Number(value) / TIMER_STEP) * TIMER_STEP;
+  return Number.isFinite(seconds) ? Math.min(TIMER_MAX, Math.max(TIMER_MIN, seconds)) : 10;
+};
+const formatSeconds = seconds => (seconds < 60 ? `${seconds} s` : `${Math.floor(seconds / 60)} min${seconds % 60 ? ` ${seconds % 60} s` : ''}`);
+const rangePercent = seconds => ((seconds - TIMER_MIN) / (TIMER_MAX - TIMER_MIN)) * 100; // remplissage du curseur de l'accueil
 
-function timerMarkup() {
-  if (timer.state === 'off') return '';
-  const left = timerLeft();
-  const fraction = timer.state === 'found' ? 1 : left / (CARD_SECONDS * 1000);
-  const label = timer.state === 'found' ? 'Chanson reconnue' : `${Math.ceil(left / 1000)} secondes restantes`;
-  return `<div class="timer is-${timer.state}${timer.state === 'running' && left <= 3000 ? ' is-urgent' : ''}" role="timer" aria-label="${label}">
-    <svg viewBox="0 0 44 44" aria-hidden="true"><circle class="timer-track" cx="22" cy="22" r="19"/><circle class="timer-ring" cx="22" cy="22" r="19" style="stroke-dasharray:${RING};stroke-dashoffset:${RING * (1 - fraction)}"/></svg>
-    <span class="timer-num">${timer.state === 'found' ? icon('check') : Math.ceil(left / 1000)}</span>
-  </div>`;
+let timerSettings = { on: true, seconds: 10 };
+try {
+  const savedTimer = JSON.parse(localStorage.getItem(TIMER_KEY));
+  if (savedTimer) timerSettings = { on: savedTimer.on !== false, seconds: clampSeconds(savedTimer.seconds) };
+} catch (error) {
+  console.warn('Impossible de lire les réglages du minuteur.', error);
 }
 
-// Remplace le chronomètre affiché par l'état courant (sans redessiner toute la carte)
+function saveTimerSettings(changes) {
+  timerSettings = { ...timerSettings, ...changes, seconds: clampSeconds(changes.seconds ?? timerSettings.seconds) };
+  try {
+    localStorage.setItem(TIMER_KEY, JSON.stringify(timerSettings));
+  } catch (error) {
+    console.warn('Impossible de sauvegarder les réglages du minuteur.', error);
+  }
+}
+
+const timerLeft = () => (timer.state === 'running' ? Math.max(0, timer.end - Date.now()) : timer.remaining);
+
+// Bouton de relance (toujours présent sur une carte active) et anneau du minuteur, groupés en bas à droite de la carte
+function timerMarkup() {
+  if (!timerSettings.on || !state || !state.word || state.done) return '';
+  const button = `<button class="timer-restart${timer.state === 'expired' ? ' is-attn' : ''}" type="button" aria-label="Relancer le minuteur">${icon('replay')}</button>`;
+  if (timer.state === 'off') return `<div class="timer-zone">${button}</div>`;
+  const left = timerLeft();
+  const fraction = timer.state === 'found' ? 1 : left / timer.total;
+  const label = timer.state === 'found' ? 'Chanson reconnue' : `${Math.ceil(left / 1000)} secondes restantes`;
+  return `<div class="timer-zone">${button}<div class="timer is-${timer.state}${timer.state === 'running' && left <= 3000 ? ' is-urgent' : ''}" role="timer" aria-label="${label}">
+    <svg viewBox="0 0 44 44" aria-hidden="true"><circle class="timer-track" cx="22" cy="22" r="19"/><circle class="timer-ring" cx="22" cy="22" r="19" style="stroke-dasharray:${RING};stroke-dashoffset:${RING * (1 - fraction)}"/></svg>
+    <span class="timer-num">${timer.state === 'found' ? icon('check') : Math.ceil(left / 1000)}</span>
+  </div></div>`;
+}
+
+// Remplace le minuteur affiché par l'état courant (sans redessiner toute la carte)
 function renderTimer() {
   const cardElement = $('#card');
   if (!cardElement) return;
-  const old = cardElement.querySelector('.timer');
+  const old = cardElement.querySelector('.timer-zone');
   if (old) old.remove();
   const html = timerMarkup();
   if (html) cardElement.insertAdjacentHTML('beforeend', html);
@@ -313,7 +366,7 @@ function paintTimer() {
   if (!element || timer.state !== 'running') return;
   const left = timerLeft();
   element.querySelector('.timer-num').textContent = Math.ceil(left / 1000);
-  element.querySelector('.timer-ring').style.strokeDashoffset = RING * (1 - left / (CARD_SECONDS * 1000));
+  element.querySelector('.timer-ring').style.strokeDashoffset = RING * (1 - left / timer.total);
   element.classList.toggle('is-urgent', left <= 3000);
   element.setAttribute('aria-label', `${Math.ceil(left / 1000)} secondes restantes`);
 }
@@ -325,9 +378,10 @@ function stopTimer(next = 'off') {
   timer.state = next;
 }
 
-function startTimer(ms = CARD_SECONDS * 1000) {
+function startTimer(ms = timerSettings.seconds * 1000, total = ms) {
   stopTimer('off');
   timer.state = 'running';
+  timer.total = total;
   timer.remaining = ms;
   timer.end = Date.now() + ms;
   timer.id = setInterval(() => {
@@ -344,7 +398,7 @@ function pauseTimer(reason) {
 
 function resumeTimer(reason) {
   timerPauses.delete(reason);
-  if (timer.state === 'paused' && !timerPauses.size) startTimer(timer.remaining);
+  if (timer.state === 'paused' && !timerPauses.size) startTimer(timer.remaining, timer.total);
   renderTimer();
 }
 
@@ -353,13 +407,17 @@ function cancelTimers() {
   clearTimeout(timeUpTimeout);
   timeUpTimeout = 0;
   stopTimer('off');
-  const element = $('.timer');
-  if (element) element.remove();
-  const overlay = $('.timeup');
-  if (overlay) overlay.remove();
+  clearTimeUp();
 }
 
-// Le temps est écoulé : le juge se tait, l'indication s'affiche, puis on passe à la carte suivante
+function clearTimeUp() {
+  const overlay = $('.timeup');
+  if (overlay) overlay.remove();
+  const cardElement = $('#card');
+  if (cardElement) cardElement.classList.remove('is-timeup');
+}
+
+// Le temps est écoulé : le juge se tait et l'indication s'affiche un instant. La carte reste en jeu
 function timeUp() {
   stopTimer('expired');
   timer.remaining = 0;
@@ -374,14 +432,24 @@ function timeUp() {
   }
   timeUpTimeout = setTimeout(() => {
     timeUpTimeout = 0;
-    stopTimer('off');
-    if (!state || state.done) return;
-    if (available(state.lang, state.level).length) next(state.lang);
-    else play();
+    clearTimeUp();
   }, TIME_UP_MS);
 }
 
-// En arrière-plan, le chronomètre s'arrête (et reprend au retour)
+// Droit de réplique : le minuteur repart de zéro sur la même carte, et le juge se remet à l'écoute
+function restartTimer() {
+  if (!timerSettings.on || !state || !state.word || state.done) return;
+  cancelTimers();
+  hideToast();
+  startTimer();
+  renderTimer();
+  Judge.start({ word: state.word, lang: state.lang });
+}
+document.addEventListener('click', event => {
+  if (event.target.closest('.timer-restart')) restartTimer();
+});
+
+// En arrière-plan, le minuteur s'arrête (et reprend au retour)
 document.addEventListener('visibilitychange', () => {
   if (document.hidden) pauseTimer('hidden');
   else resumeTimer('hidden');
@@ -538,7 +606,7 @@ function next(lang) {
   draw(lang);
   save();
   hideToast();
-  startTimer(); // la carte reste CARD_SECONDS secondes ; sans réponse, on passe à la suivante
+  if (timerSettings.on) startTimer(); // le temps écoulé ne change pas la carte : le joueur pige la suivante quand il est prêt
   play();
   Judge.start({ word: state.word, lang: state.lang }); // le juge écoute dès qu'un nouveau mot arrive, jusqu'au prochain mot ou aux points
 }
@@ -612,7 +680,7 @@ Judge.onStatus((status, reason, errorName) => {
   refreshJudgeChip();
   if (status === 'error') notify(judgeErrorMessage(reason, errorName), 'error', 10000);
 });
-// Une chanson reconnue est une réponse : le chronomètre s'arrête (coche) pour laisser le temps de donner les points
+// Une chanson reconnue est une réponse : le minuteur s'arrête (coche) pour laisser le temps de donner les points
 Judge.onSong(song => {
   if (timer.state === 'running' || timer.state === 'paused') {
     stopTimer('found');

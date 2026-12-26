@@ -29,9 +29,11 @@ Chanter une chanson contenant le mot, puis toucher la ligne du joueur pour avanc
 
 Le pointage est sauvegardé localement dans le navigateur ; l'annulation est disponible pendant la session courante.
 
-### Chronomètre
+### Minuteur (facultatif)
 
-Chaque carte laisse **10 secondes** (anneau en bas à droite de la carte, qui devient ambre et pulse pendant les 3 dernières secondes). Sans réponse, un signal sonore et la mention « Temps écoulé ! » s'affichent, puis la carte suivante de la même langue est pigée toute seule (le mot en cours compte comme joué). Le chronomètre s'arrête quand on donne les points ou quand le juge reconnaît une chanson (l'anneau devient une coche), et se met en pause quand une fenêtre est ouverte ou que l'application passe en arrière-plan. Si quelqu'un chante encore au moment où le temps tombe à 0, le jeu attend le verdict du juge (4 secondes au maximum). La durée se règle avec `CARD_SECONDS` dans `assets/app.js`.
+À l'accueil, l'interrupteur **Minuteur** l'active ou le désactive, et le curseur règle la durée par carte (de 5 s à 2 min, par pas de 5 s ; 10 s par défaut). Le réglage est conservé sur l'appareil (clé `micro2_timer`) et s'applique à la prochaine carte pigée.
+
+Avec le minuteur, un anneau apparaît en bas à droite de la carte : il devient ambre et pulse pendant les 3 dernières secondes. À 0, un signal sonore et la mention « Temps écoulé ! » s'affichent 1,6 seconde, puis **la carte reste en jeu** (anneau rouge à 0) : c'est le joueur qui pige le mot suivant quand il est prêt. Le bouton rond à gauche de l'anneau **relance le minuteur** sur la même carte (droit de réplique) et remet le juge à l'écoute ; il est disponible tant qu'une carte est active. Le minuteur s'arrête quand on donne les points ou quand le juge reconnaît une chanson (l'anneau devient une coche), et se met en pause quand une fenêtre est ouverte ou que l'application passe en arrière-plan. Si quelqu'un chante encore au moment où le temps tombe à 0, le jeu attend le verdict du juge (4 secondes au maximum, `JUDGE_GRACE_MS` dans `assets/app.js`). Sans minuteur, la carte reste en jeu sans limite de temps.
 
 ### Juge IA (facultatif)
 
