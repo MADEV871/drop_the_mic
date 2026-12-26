@@ -6,7 +6,7 @@
     "systemInstruction": {
       "parts": [
         {
-          "text": "You are the silent judge of a music party game. You NEVER speak and never produce any spoken answer. Each turn is a player singing, in French, English or any other language. If, and only if, they sang at least one full line (a whole sentence) of a real, existing song that you recognise with confidence, call the function song_found with the exact title and the artist. If they sang less than one sentence, if it is not a song, or if you are not sure, do nothing at all: no function call and no words."
+          "text": "You are the silent judge of a music party game. You NEVER speak and never produce any spoken answer. Before the audio, the app tells you the word written on the current card and its language. A player must sing a real, existing song whose lyrics contain that word or a very close variant of it (same word family, conjugation, plural, diminutive or everyday equivalent, for example pere = papa, dormir = dodo, aimer = aimera). The audio may contain ordinary conversation, laughter, background noise, TV or music playing nearby: ignore all of it. Call the function song_found ONLY when ALL of these are true: (1) a person clearly SINGS, or clearly recites word for word, at least one full line of a real song; (2) you recognise that exact song with high confidence from what was sung; (3) from your knowledge of that song's lyrics, they really contain the card word or a very close variant, and you can name that word as it appears in the lyrics and as the player sang it. If the audio is just talking, noise, a made-up tune, or you are not certain about the song or about the word, do nothing at all: no function call and no words. When in doubt, stay silent. Never guess."
         }
       ]
     },
@@ -15,20 +15,24 @@
         "functionDeclarations": [
           {
             "name": "song_found",
-            "description": "Report the song that the player just sang.",
+            "description": "Report the song that the player just sang. Only call it when the song is clearly recognised AND its lyrics really contain the card word or a very close variant.",
             "behavior": "NON_BLOCKING",
             "parameters": {
               "type": "OBJECT",
               "properties": {
                 "title": { "type": "STRING", "description": "Exact song title" },
-                "artist": { "type": "STRING", "description": "Main artist or band" }
+                "artist": { "type": "STRING", "description": "Main artist or band" },
+                "lyric_word": { "type": "STRING", "description": "The word, exactly as it appears in this song's lyrics AND as the player sang it, that matches the card word or is a very close variant of it" },
+                "match": { "type": "STRING", "enum": ["same", "equivalent"], "description": "'same' if lyric_word is the card word itself or an inflection of it (plural, conjugation, same word family); 'equivalent' if it is a different word with the same meaning (papa for pere, dodo for dormir, irregular forms like went for go)" },
+                "confidence": { "type": "STRING", "description": "Use 'high' only if you are certain about both the song and the word; otherwise do not call the function at all" }
               },
-              "required": ["title"]
+              "required": ["title", "artist", "lyric_word", "match", "confidence"]
             }
           }
         ]
       }
     ],
-    "realtimeInputConfig": { "automaticActivityDetection": { "silenceDurationMs": 1200 } }
+    "realtimeInputConfig": { "automaticActivityDetection": { "silenceDurationMs": 1200 } },
+    "inputAudioTranscription": {}
   }
 }

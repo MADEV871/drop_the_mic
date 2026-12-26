@@ -29,16 +29,22 @@ Chanter une chanson contenant le mot, puis toucher la ligne du joueur pour avanc
 
 Le pointage est sauvegardé localement dans le navigateur ; l'annulation est disponible pendant la session courante.
 
+### Chronomètre
+
+Chaque carte laisse **10 secondes** (anneau en bas à droite de la carte, qui devient ambre et pulse pendant les 3 dernières secondes). Sans réponse, un signal sonore et la mention « Temps écoulé ! » s'affichent, puis la carte suivante de la même langue est pigée toute seule (le mot en cours compte comme joué). Le chronomètre s'arrête quand on donne les points ou quand le juge reconnaît une chanson (l'anneau devient une coche), et se met en pause quand une fenêtre est ouverte ou que l'application passe en arrière-plan. Si quelqu'un chante encore au moment où le temps tombe à 0, le jeu attend le verdict du juge (4 secondes au maximum). La durée se règle avec `CARD_SECONDS` dans `assets/app.js`.
+
 ### Juge IA (facultatif)
 
 Pendant une carte, le micro écoute le chant et Gemini (API Live) joue le rôle de juge : quand quelqu'un arrête de chanter et que Gemini reconnaît **au moins une phrase** d'une vraie chanson, une popup affiche le titre et l'artiste. Gemini ne parle jamais ; s'il n'est pas sûr, ou si c'est plus court qu'une phrase, rien ne s'affiche.
+
+- **Strict :** Gemini connaît le mot de la carte. Il ne signale une chanson que s'il la reconnaît clairement **et** que ses paroles contiennent ce mot ou une variante très proche (père = papa, dormir = dodo, aimer = aimera). Les conversations, le bruit ambiant et la télé sont ignorés. Une vérification côté application refuse de plus la chanson si le mot cité n'apparaît pas dans la transcription de ce qui a été chanté, ou s'il n'est pas de la même famille que le mot de la carte (sauf équivalent déclaré par Gemini).
 
 - **Quand il écoute :** dès qu'un nouveau mot est pigé, jusqu'au prochain mot ou jusqu'à ce qu'on donne les points. Le micro de l'en-tête indique l'état (connexion, à l'écoute, chant entendu, erreur) ; le toucher met le juge en pause, le relance ou réessaie après une erreur. La popup disparaît aux points, au prochain mot, ou en la touchant.
 - **Sans saisir de clé (en local) :** lancer `python tools/dev_server.py` puis ouvrir http://localhost:8765. Ce serveur lit la clé du fichier `.env` (`GOOGLE_API_KEY` ou `GEMINI_API_KEY`) et remet au navigateur un **jeton temporaire** (une seule session, 10 minutes, verrouillé sur le juge) : la clé ne quitte jamais l'ordinateur et la pastille « Juge IA » passe à « activé » toute seule.
 - **Sans saisir de clé (en ligne, pour tout le monde) :** il faut un petit service qui garde la clé et fabrique les jetons, car une clé ne peut pas être cachée dans un site public. `server/worker.js` est ce service (Cloudflare Worker, gratuit) ; voir « Mettre le juge en ligne » plus bas.
 - **Avec sa propre clé (repli) :** si aucun service n'est disponible, toucher « Juge IA » à l'accueil et coller une clé API Gemini ([en obtenir une](https://aistudio.google.com/apikey)). Elle est vérifiée puis conservée **uniquement dans le navigateur de l'appareil** (clé `micro2_judge`), jamais dans le dépôt. Sans clé ni service, le jeu fonctionne exactement comme avant.
 - **À savoir :** le son est envoyé à Google tant que le juge écoute, et l'usage compte sur la clé utilisée. Le micro demande une autorisation, et il faut une connexion internet plus HTTPS ou `localhost`.
-- **Technique :** `assets/judge.js` ouvre une connexion WebSocket avec Gemini Live. Le modèle, la consigne et l'unique outil, `song_found(title, artist)`, sont dans `assets/judge-setup.json`, partagé avec les serveurs (le modèle `gemini-live-1` est à mettre à jour si Google en change). Les modèles Live répondent en audio, qui est ignoré : seul l'appel de l'outil est utilisé. `assets/pcm-worklet.js` convertit le micro en PCM 16 kHz.
+- **Technique :** `assets/judge.js` ouvre une connexion WebSocket avec Gemini Live. Le modèle, la consigne et l'unique outil, `song_found(title, artist, lyric_word, match, confidence)`, sont dans `assets/judge-setup.json`, partagé avec les serveurs (le modèle `gemini-live-1` est à mettre à jour si Google en change). Les modèles Live répondent en audio, qui est ignoré : seul l'appel de l'outil est utilisé. `assets/pcm-worklet.js` convertit le micro en PCM 16 kHz.
 
 #### Mettre le juge en ligne (sans clé pour les joueurs)
 

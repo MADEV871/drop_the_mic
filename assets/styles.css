@@ -186,6 +186,24 @@ button:focus-visible { outline: 2px solid var(--sky); outline-offset: 3px; }
 .card-points { min-width: 48px; padding: 6px 14px; background: #fff; color: var(--deep); font-size: 20px; }
 .points-top { top: 16px; right: 16px; }
 .points-bottom { left: 16px; bottom: 16px; }
+
+/* Chronomètre de la carte : un anneau qui se vide, en bas à droite */
+.timer { position: absolute; right: 14px; bottom: 12px; width: 52px; height: 52px; display: grid; place-items: center; border-radius: 50%; background: #0000002e; color: #fff; }
+.timer svg { position: absolute; inset: 0; width: 100%; height: 100%; transform: rotate(-90deg); fill: none; stroke-width: 4; }
+.timer-track { stroke: #ffffff40; }
+.timer-ring { stroke: #fff; stroke-linecap: round; transition: stroke-dashoffset .22s linear, stroke .3s; }
+.timer-num { position: relative; font-size: 19px; font-weight: 800; font-variant-numeric: tabular-nums; text-shadow: 0 1px 6px #0004; }
+.timer-num .icon { width: 24px; height: 24px; stroke-width: 2.6; }
+.timer.is-urgent .timer-ring { stroke: #ffd24d; }
+.timer.is-urgent .timer-num { color: #ffd24d; animation: pulse .6s ease-in-out infinite alternate; }
+.timer.is-found { background: #ffffff38; }
+.timer.is-expired .timer-ring { stroke: #ff6b6b; }
+.timer.is-expired .timer-num { color: #ff9a9a; }
+
+/* Temps écoulé : la carte se voile et l'indication s'affiche avant la carte suivante */
+.card.is-timeup { animation: shake .4s ease-in-out; }
+.timeup { position: absolute; inset: 0; z-index: 2; display: grid; place-items: center; padding: 20px; border-radius: inherit; background: #050d1fd9; text-align: center; animation: fade .2s ease-out; }
+.timeup strong { font-size: clamp(26px, 9cqi, 40px); font-weight: 800; letter-spacing: -.03em; color: #ff9a9a; text-shadow: 0 0 24px #ff6b6b88; }
 .word { max-width: 100%; text-align: center; font-weight: 800; line-height: 1; letter-spacing: -.03em; overflow-wrap: anywhere; text-shadow: 0 2px 14px #0003; font-size: 2rem; font-size: min(22cqi, calc(125cqi / var(--len)), 120px); }
 .draw { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
 
@@ -249,6 +267,9 @@ button:focus-visible { outline: 2px solid var(--sky); outline-offset: 3px; }
 @keyframes drop { from { transform: translateY(-24px); opacity: 0; } }
 @keyframes blink { 50% { opacity: .35; } }
 @keyframes ring { from { box-shadow: 0 0 0 0 #52cfff99; } to { box-shadow: 0 0 0 10px #52cfff00; } }
+@keyframes pulse { to { transform: scale(1.18); } }
+@keyframes shake { 20% { transform: translateX(-9px); } 40% { transform: translateX(8px); } 60% { transform: translateX(-5px); } 80% { transform: translateX(3px); } }
+@keyframes fade { from { opacity: 0; } }
 
 /* Tablette : plus d'espace pour la grille */
 @media (min-width: 700px) {

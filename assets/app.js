@@ -120,6 +120,7 @@ function dialog(title, content, buttons = [], layout = 'stack', footer = []) {
   const close = () => {
     overlay.hidden = true;
     document.removeEventListener('keydown', onKeydown);
+    resumeTimer('dialog');
   };
   const onKeydown = event => {
     if (event.key === 'Escape') close();
@@ -145,6 +146,7 @@ function dialog(title, content, buttons = [], layout = 'stack', footer = []) {
   buttons.forEach(button => addButton(button, $('#dialog .sheet-actions')));
   footer.forEach(button => addButton(button, $('#dialog .sheet-footer')));
   overlay.hidden = false;
+  pauseTimer('dialog');
   document.addEventListener('keydown', onKeydown);
   $('#dialog').focus();
 }
@@ -157,11 +159,12 @@ function card() {
   const points = pointsFor(state.word, lang);
   const animation = dealt ? ' deal' : '';
   dealt = false;
-  return `<div class="card card-${lang}${animation}" role="img" aria-label="${lang === 'fr' ? 'Mot français' : 'Mot anglais'} : ${state.word}, ${points} ${points > 1 ? 'points' : 'point'}">
+  return `<div id="card" class="card card-${lang}${animation}" role="img" aria-label="${lang === 'fr' ? 'Mot français' : 'Mot anglais'} : ${state.word}, ${points} ${points > 1 ? 'points' : 'point'}">
     <span class="card-tag">${lang === 'fr' ? 'FR' : 'EN'}</span>
     <span class="card-points points-top">+${points}</span>
     <strong class="word" style="--len:${state.word.length}">${state.word}</strong>
     <span class="card-points points-bottom">+${points}</span>
+    ${timerMarkup()}
   </div>`;
 }
 
@@ -273,6 +276,117 @@ function showSong({ title, artist }) {
   );
 }
 
+// --- Chronomètre : une carte reste CARD_SECONDS secondes ; sans réponse, on passe à la suivante ---
+const CARD_SECONDS = 10;
+const TIME_UP_MS = 1600; // durée de l'indication « Temps écoulé » avant la carte suivante
+const JUDGE_GRACE_MS = 4000; // si quelqu'un chante encore à 0, on attend le verdict du juge, au plus ce délai
+const RING = 2 * Math.PI * 19; // circonférence de l'anneau du chronomètre (rayon 19)
+const timer = { state: 'off', end: 0, remaining: 0, id: 0 }; // off | running | paused | found | expired
+const timerPauses = new Set(); // raisons de pause en cours (fenêtre ouverte, application en arrière-plan)
+let timeUpTimeout = 0;
+
+const timerLeft = () => (timer.state === 'running' ? Math.max(0, timer.end - Date.now()) : timer.remaining);
+
+function timerMarkup() {
+  if (timer.state === 'off') return '';
+  const left = timerLeft();
+  const fraction = timer.state === 'found' ? 1 : left / (CARD_SECONDS * 1000);
+  const label = timer.state === 'found' ? 'Chanson reconnue' : `${Math.ceil(left / 1000)} secondes restantes`;
+  return `<div class="timer is-${timer.state}${timer.state === 'running' && left <= 3000 ? ' is-urgent' : ''}" role="timer" aria-label="${label}">
+    <svg viewBox="0 0 44 44" aria-hidden="true"><circle class="timer-track" cx="22" cy="22" r="19"/><circle class="timer-ring" cx="22" cy="22" r="19" style="stroke-dasharray:${RING};stroke-dashoffset:${RING * (1 - fraction)}"/></svg>
+    <span class="timer-num">${timer.state === 'found' ? icon('check') : Math.ceil(left / 1000)}</span>
+  </div>`;
+}
+
+// Remplace le chronomètre affiché par l'état courant (sans redessiner toute la carte)
+function renderTimer() {
+  const cardElement = $('#card');
+  if (!cardElement) return;
+  const old = cardElement.querySelector('.timer');
+  if (old) old.remove();
+  const html = timerMarkup();
+  if (html) cardElement.insertAdjacentHTML('beforeend', html);
+}
+
+function paintTimer() {
+  const element = $('.timer');
+  if (!element || timer.state !== 'running') return;
+  const left = timerLeft();
+  element.querySelector('.timer-num').textContent = Math.ceil(left / 1000);
+  element.querySelector('.timer-ring').style.strokeDashoffset = RING * (1 - left / (CARD_SECONDS * 1000));
+  element.classList.toggle('is-urgent', left <= 3000);
+  element.setAttribute('aria-label', `${Math.ceil(left / 1000)} secondes restantes`);
+}
+
+function stopTimer(next = 'off') {
+  clearInterval(timer.id);
+  timer.id = 0;
+  if (timer.state === 'running') timer.remaining = Math.max(0, timer.end - Date.now());
+  timer.state = next;
+}
+
+function startTimer(ms = CARD_SECONDS * 1000) {
+  stopTimer('off');
+  timer.state = 'running';
+  timer.remaining = ms;
+  timer.end = Date.now() + ms;
+  timer.id = setInterval(() => {
+    paintTimer();
+    if (timerLeft() <= 0 && !(Judge.busy() && Date.now() < timer.end + JUDGE_GRACE_MS)) timeUp();
+  }, 200);
+}
+
+function pauseTimer(reason) {
+  timerPauses.add(reason);
+  if (timer.state !== 'running') return;
+  stopTimer('paused');
+}
+
+function resumeTimer(reason) {
+  timerPauses.delete(reason);
+  if (timer.state === 'paused' && !timerPauses.size) startTimer(timer.remaining);
+  renderTimer();
+}
+
+// Arrête tout ce qui concerne le temps de la carte : à appeler quand quelqu'un donne les points ou change de carte
+function cancelTimers() {
+  clearTimeout(timeUpTimeout);
+  timeUpTimeout = 0;
+  stopTimer('off');
+  const element = $('.timer');
+  if (element) element.remove();
+  const overlay = $('.timeup');
+  if (overlay) overlay.remove();
+}
+
+// Le temps est écoulé : le juge se tait, l'indication s'affiche, puis on passe à la carte suivante
+function timeUp() {
+  stopTimer('expired');
+  timer.remaining = 0;
+  Judge.stop();
+  hideToast();
+  beep([260, 170]);
+  const cardElement = $('#card');
+  if (cardElement) {
+    renderTimer();
+    cardElement.classList.add('is-timeup');
+    cardElement.insertAdjacentHTML('beforeend', '<div class="timeup" role="alert"><strong>Temps écoulé !</strong></div>');
+  }
+  timeUpTimeout = setTimeout(() => {
+    timeUpTimeout = 0;
+    stopTimer('off');
+    if (!state || state.done) return;
+    if (available(state.lang, state.level).length) next(state.lang);
+    else play();
+  }, TIME_UP_MS);
+}
+
+// En arrière-plan, le chronomètre s'arrête (et reprend au retour)
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) pauseTimer('hidden');
+  else resumeTimer('hidden');
+});
+
 function refreshJudgeChip() {
   const chip = $('#judge');
   if (!chip) return;
@@ -283,7 +397,7 @@ function refreshJudgeChip() {
 // Touche le micro de l'en-tête : réessayer après une erreur, ou mettre le juge en pause / le relancer
 function toggleJudge() {
   if (!state || !state.word || state.done) return;
-  if (Judge.status() === 'off' || Judge.status() === 'error') Judge.start();
+  if (Judge.status() === 'off' || Judge.status() === 'error') Judge.start({ word: state.word, lang: state.lang });
   else {
     Judge.stop();
     hideToast();
@@ -390,6 +504,7 @@ function play() {
   const judgeChip = $('#judge');
   if (judgeChip) judgeChip.onclick = toggleJudge;
   $('#undo').onclick = () => {
+    cancelTimers();
     Judge.stop();
     hideToast();
     const previous = JSON.parse(undoStack.pop());
@@ -418,16 +533,19 @@ function glide(previous) {
 
 function next(lang) {
   if (state.done || !available(lang, state.level).length) return;
+  cancelTimers();
   snapshot();
   draw(lang);
   save();
   hideToast();
+  startTimer(); // la carte reste CARD_SECONDS secondes ; sans réponse, on passe à la suivante
   play();
-  Judge.start(); // le juge écoute dès qu'un nouveau mot arrive, jusqu'au prochain mot ou aux points
+  Judge.start({ word: state.word, lang: state.lang }); // le juge écoute dès qu'un nouveau mot arrive, jusqu'au prochain mot ou aux points
 }
 
 function score(index, points) {
   if (state.done || !state.word || state.muted.includes(index)) return;
+  cancelTimers();
   Judge.stop();
   hideToast();
   snapshot();
@@ -456,6 +574,7 @@ function mute(index) {
 }
 
 function reset() {
+  cancelTimers();
   Judge.stop();
   hideToast();
   if (state) {
@@ -493,7 +612,14 @@ Judge.onStatus((status, reason, errorName) => {
   refreshJudgeChip();
   if (status === 'error') notify(judgeErrorMessage(reason, errorName), 'error', 10000);
 });
-Judge.onSong(showSong);
+// Une chanson reconnue est une réponse : le chronomètre s'arrête (coche) pour laisser le temps de donner les points
+Judge.onSong(song => {
+  if (timer.state === 'running' || timer.state === 'paused') {
+    stopTimer('found');
+    renderTimer();
+  }
+  showSong(song);
+});
 $('#toast').onclick = hideToast;
 // Quand un service de jetons est détecté, le juge devient disponible sans clé : on rafraîchit l'écran affiché
 Judge.ready.then(() => {

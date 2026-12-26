@@ -13,6 +13,7 @@ const Judge = (() => {
   const STORE = 'micro2_judge';
   const MAX_SESSION_MS = 10 * 60 * 1000; // sécurité : le micro ne reste jamais ouvert indéfiniment
   const MAX_QUEUED_CHUNKS = 40; // environ 4 s d'audio gardées pendant la connexion
+  const VERDICT_MS = 2500; // délai maximal entre la fin de la voix et la réponse de Gemini
 
   const listeners = { status: () => {}, song: () => {} };
   let status = 'off'; // off | connecting | listening | hearing | error
@@ -23,6 +24,9 @@ const Judge = (() => {
   let workletReady = null;
   let setupPromise = null;
   let serviceUrl = ''; // adresse du service de jetons, si disponible
+  let card = null; // { word, lang } : le mot de la carte en cours, communiqué à Gemini pour qu'il vérifie les paroles
+
+  const cardContext = ({ word, lang }) => `Card word: "${word}" (${lang === 'fr' ? 'French' : 'English'} card).`;
 
   const supported = () => Boolean(
     navigator.mediaDevices && navigator.mediaDevices.getUserMedia
@@ -125,30 +129,72 @@ const Judge = (() => {
     setStatus('error', reason, errorName);
   }
 
+  // Minuscules, sans accents ni ponctuation : « Père » et « pere » se comparent pareil
+  const plain = text => String(text || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+
+  // Même racine : les mêmes premières lettres (aimer / aimera, snow / snowing)
+  function sameRoot(a, b) {
+    const x = plain(a).replace(/ /g, '');
+    const y = plain(b).replace(/ /g, '');
+    let n = 0;
+    while (n < x.length && n < y.length && x[n] === y[n]) n++;
+    return n >= Math.min(4, x.length, y.length) && n >= 3;
+  }
+
+  // Gemini peut se tromper sur les paroles : on ne montre la chanson que si le mot qu'il cite a vraiment été chanté
+  // (transcription de l'audio) et s'il est proche du mot de la carte (même racine, ou équivalent déclaré : papa pour père).
+  function confirmed(candidate) {
+    if (!card || Date.now() - candidate.at > 6000) return false;
+    if (!` ${plain(session.heard)} `.includes(` ${plain(candidate.lyricWord)} `)) return false;
+    return sameRoot(candidate.lyricWord, card.word) || candidate.match === 'equivalent';
+  }
+
+  function announce() {
+    const candidate = session && session.candidate;
+    if (!candidate || candidate.signature === session.lastSong || !confirmed(candidate)) return;
+    session.candidate = null;
+    session.lastSong = candidate.signature;
+    listeners.song({ title: candidate.title, artist: candidate.artist });
+  }
+
   function handleMessage(id, message) {
     if (id !== counter || !session) return;
     if (message.setupComplete) {
       session.ready = true;
+      // Le mot de la carte est donné avant l'audio, sans demander de réponse (turnComplete: false)
+      if (card) session.ws.send(JSON.stringify({ clientContent: { turns: [{ role: 'user', parts: [{ text: cardContext(card) }] }], turnComplete: false } }));
       session.queue.forEach(chunk => session.ws.send(chunk));
       session.queue = [];
       setStatus('listening');
     } else if (message.voiceActivity) {
-      if (message.voiceActivity.type === 'ACTIVITY_START') session.lastSong = '';
-      setStatus(message.voiceActivity.type === 'ACTIVITY_START' ? 'hearing' : 'listening');
+      const started = message.voiceActivity.type === 'ACTIVITY_START';
+      if (started) session.lastSong = '';
+      session.pending = started ? 0 : Date.now(); // la voix s'arrête : le verdict de Gemini arrive dans la seconde qui suit
+      setStatus(started ? 'hearing' : 'listening');
     } else if (message.toolCall) {
+      session.pending = 0;
       for (const call of message.toolCall.functionCalls || []) {
         const title = String(call.args?.title || '').trim();
         const artist = String(call.args?.artist || '').trim();
-        const signature = `${title}|${artist}`.toLowerCase();
-        // Gemini rappelle parfois l'outil pour la même chanson : on n'affiche qu'une fois par passage chanté
-        if (call.name === 'song_found' && title && !/^(unknown|none|n\/a|inconnu)$/i.test(title) && signature !== session.lastSong) {
-          session.lastSong = signature;
-          listeners.song({ title, artist });
+        const lyricWord = String(call.args?.lyric_word || '').trim();
+        const sure = String(call.args?.confidence || '').trim().toLowerCase() === 'high';
+        const none = /^(unknown|none|null|n\/a|na|no|aucun|inconnu|-+)$/i;
+        // Il rappelle parfois l'outil pour la même chanson : une seule fois par passage chanté.
+        if (call.name === 'song_found' && title && sure && !none.test(title) && !none.test(lyricWord)) {
+          session.candidate = { title, artist, lyricWord, match: String(call.args?.match || '').trim().toLowerCase(), signature: plain(title), at: Date.now() };
+          announce();
         }
         session.ws.send(JSON.stringify({
           toolResponse: { functionResponses: [{ id: call.id, name: call.name, response: { result: 'ok', scheduling: 'SILENT' } }] }
         }));
       }
+    } else if (message.serverContent) {
+      const content = message.serverContent;
+      if (content.inputTranscription?.text) {
+        session.heard = `${session.heard} ${content.inputTranscription.text}`.slice(-3000);
+        announce(); // la transcription peut arriver après la réponse de Gemini
+      }
+      if (content.turnComplete) session.pending = 0;
     } else if (message.goAway) {
       fail(id, 'network');
     }
@@ -157,7 +203,7 @@ const Judge = (() => {
   async function open() {
     teardown();
     const id = ++counter;
-    const current = session = { ws: null, stream: null, source: null, node: null, mute: null, queue: [], ready: false, timer: null, lastSong: '' };
+    const current = session = { ws: null, stream: null, source: null, node: null, mute: null, queue: [], ready: false, timer: null, lastSong: '', pending: 0, heard: '', candidate: null };
     setStatus('connecting');
     try {
       // Le contexte audio doit être créé pendant le geste de l'utilisateur (obligatoire sur iPhone)
@@ -255,7 +301,8 @@ const Judge = (() => {
     });
   }
 
-  function start() {
+  function start(info) {
+    if (info) card = info;
     wanted = true;
     if (enabled() && !document.hidden) open();
   }
@@ -286,6 +333,7 @@ const Judge = (() => {
     start,
     stop,
     status: () => status,
+    busy: () => status === 'hearing' || Boolean(session && session.pending && Date.now() - session.pending < VERDICT_MS), // quelqu'un chante, ou Gemini délibère encore
     onStatus: callback => { listeners.status = callback; },
     onSong: callback => { listeners.song = callback; }
   };
